@@ -7,7 +7,8 @@ import { useAuth } from '@/core/auth'
 import { useUnreadCount } from '@/core/notifications'
 import { useOfflineQueue } from '@/core/offline-queue'
 import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
-import { space } from '@/core/theme'
+import { radius, space } from '@/core/theme'
+import { useTeaching } from '@/features/grading/api'
 
 interface Today {
   hasCheckedIn: boolean
@@ -38,6 +39,9 @@ export default function TodayScreen() {
   const queue = useOfflineQueue()
   const today = useQuery({ queryKey: ['attendance', 'today'], queryFn: () => get<Today>('/staff/attendance/today') })
   const timetable = useQuery({ queryKey: ['timetable'], queryFn: () => get<Timetable>('/staff/timetable') })
+  const teaching = useTeaching()
+  // Every class you teach a subject in or are form teacher of, counted once.
+  const classCount = new Set([...teaching.subjects.map((x) => x.classId), ...teaching.formClasses.map((x) => x.classId)]).size
   const check = useMutation({
     mutationFn: (kind: 'check-in' | 'check-out') => post(`/staff/attendance/${kind}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }),
@@ -53,10 +57,11 @@ export default function TodayScreen() {
 
   return (
     <Screen
-      refreshing={today.isRefetching || timetable.isRefetching}
+      refreshing={today.isRefetching || timetable.isRefetching || teaching.isRefetching}
       onRefresh={() => {
         void today.refetch()
         void timetable.refetch()
+        void teaching.refetch()
       }}
     >
       <Txt variant="display">
@@ -92,6 +97,37 @@ export default function TodayScreen() {
           </>
         ) : (
           <Txt tone="muted">{today.isError ? errorText(today.error) : 'Loading…'}</Txt>
+        )}
+      </Card>
+
+      <Card onPress={() => router.push('/grades')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Txt variant="title">My classes</Txt>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </View>
+        {teaching.isLoading ? (
+          <Txt tone="muted">Loading…</Txt>
+        ) : teaching.isError ? (
+          <Txt tone="danger">{errorText(teaching.error)}</Txt>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: space(2) }}>
+            {(
+              [
+                [classCount, classCount === 1 ? 'Class' : 'Classes'],
+                [teaching.subjects.length, teaching.subjects.length === 1 ? 'Subject' : 'Subjects'],
+                [teaching.formClasses.length, 'Form class' + (teaching.formClasses.length === 1 ? '' : 'es')],
+              ] as const
+            ).map(([n, label]) => (
+              <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: space(2), borderRadius: radius.md, backgroundColor: c.primarySoft }}>
+                <Txt variant="title" style={{ color: c.primary }}>
+                  {n}
+                </Txt>
+                <Txt variant="small" tone="muted">
+                  {label}
+                </Txt>
+              </View>
+            ))}
+          </View>
         )}
       </Card>
 

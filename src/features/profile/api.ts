@@ -15,6 +15,8 @@ export interface Profile {
   designations?: string[]
   /** Older flag that also makes someone finance staff. */
   canManageFinance?: boolean
+  /** Older staff made admins before designations existed have roles = ADMIN. */
+  roles?: string
   school?: { schoolName: string; logo?: string | null } | null
   department?: { name: string } | null
   branch?: { name: string } | null
@@ -34,6 +36,9 @@ export interface ProfileUpdate {
 /** Must match the list the API accepts. */
 export const TITLES = ['Mr', 'Mrs', 'Miss', 'Ms', 'Dr', 'Prof', 'Rev', 'Engr', 'Barr', 'Alhaji', 'Alhaja', 'Mallam', 'Pastor']
 export const EMPLOYMENT: Record<string, string> = { FULL_TIME: 'Full time', PART_TIME: 'Part time', CONTRACT: 'Contract' }
+
+/** School admin duty (same rule as the server): may open every class, not just the ones they lead. */
+export const isSchoolAdmin = (p: Profile | null | undefined) => !!p && ((p.designations ?? []).includes('ADMIN') || p.roles === 'ADMIN')
 
 export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () => get<Profile>('/staff/user/profile') })
 

@@ -12,7 +12,7 @@ import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/core/auth'
-import { colors, darkColors } from '@/core/theme'
+import { colors, darkColors, fonts } from '@/core/theme'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -52,6 +52,8 @@ function Navigator() {
     Notifications.clearLastNotificationResponse()
   }, [lastResponse, status])
 
+  const header = { headerShown: true, headerStyle: { backgroundColor: c.card }, headerTintColor: c.text, headerTitleStyle: { fontFamily: fonts.semibold }, headerBackButtonDisplayMode: 'minimal' as const }
+
   if (status === 'loading') return null
   return (
     <>
@@ -65,7 +67,10 @@ function Navigator() {
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="attendance/[classId]" options={{ headerShown: true, title: 'Register', headerStyle: { backgroundColor: c.card }, headerTintColor: c.text }} />
+          <Stack.Screen name="attendance/[classId]" options={{ ...header, title: 'Register' }} />
+          <Stack.Screen name="pay/index" options={{ ...header, title: 'Pay & payslips' }} />
+          <Stack.Screen name="pay/[id]" options={{ ...header, title: 'Payslip' }} />
+          <Stack.Screen name="pay/account" options={{ ...header, title: 'Salary account' }} />
         </Stack.Protected>
       </Stack>
     </>

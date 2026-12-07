@@ -19,7 +19,7 @@ export default function PayScreen() {
 
   return (
     <Screen
-      edges={[]}
+      edges={['bottom']}
       refreshing={slips.isRefetching || account.isRefetching}
       onRefresh={() => void qc.invalidateQueries({ queryKey: ['pay'] })}
     >

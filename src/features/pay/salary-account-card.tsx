@@ -42,9 +42,7 @@ export function SalaryAccountCard() {
           {isLoading ? (
             <Txt tone="muted">Loading…</Txt>
           ) : isError ? (
-            <Txt tone="danger" style={{ textDecorationLine: 'underline' }}>
-              {"Couldn't load it. Pull to refresh."}
-            </Txt>
+            <Txt tone="danger">{"Couldn't load your account."}</Txt>
           ) : d.current ? (
             <>
               <Txt weight="semibold">{d.current.accountName}</Txt>

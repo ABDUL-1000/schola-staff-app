@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Image, Switch, View } from 'react-native'
+import { router } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { get } from '@/core/api'
@@ -7,6 +8,7 @@ import { useAuth } from '@/core/auth'
 import { confirm } from '@/core/confirm'
 import { Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
+import { useSalaryAccount } from '@/features/pay/api'
 
 interface Profile {
   fullname: string
@@ -23,11 +25,20 @@ export default function MeScreen() {
   const { session, signOut, biometricAvailable, biometricEnabled, setBiometric } = useAuth()
   const profile = useQuery({ queryKey: ['profile'], queryFn: () => get<Profile>('/staff/user/profile') })
   const [bioError, setBioError] = useState<string | null>(null)
+  const account = useSalaryAccount()
+  const acct = account.data
+  const payHint = acct?.pending ? 'New account waiting for school approval' : acct?.current ? `Salary to ${acct.current.bankName} ${acct.current.accountNumber}` : account.isSuccess ? 'Add your salary account' : 'Your salary account and payslips'
   const p = profile.data
   const photo = p?.profileImage ?? session?.user.photo ?? null
 
   return (
-    <Screen refreshing={profile.isRefetching} onRefresh={() => void profile.refetch()}>
+    <Screen
+      refreshing={profile.isRefetching}
+      onRefresh={() => {
+        void profile.refetch()
+        void account.refetch()
+      }}
+    >
       <Card style={{ alignItems: 'center', paddingVertical: space(6) }}>
         {photo ? (
           <Image source={{ uri: photo }} style={{ width: 72, height: 72, borderRadius: 36 }} />
@@ -39,6 +50,19 @@ export default function MeScreen() {
         <Txt variant="title">{p?.fullname ?? session?.user.name}</Txt>
         <Txt tone="muted">{p?.email ?? session?.user.email}</Txt>
         {p?.school?.schoolName ? <Txt variant="small" tone="muted">{p.school.schoolName}</Txt> : null}
+      </Card>
+
+      <Card onPress={() => router.push('/pay')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <Ionicons name="wallet-outline" size={22} color={c.primary} />
+          <View style={{ flex: 1 }}>
+            <Txt weight="medium">Pay & payslips</Txt>
+            <Txt variant="small" tone={account.isSuccess && !acct?.current && !acct?.pending ? 'warning' : 'muted'}>
+              {payHint}
+            </Txt>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </View>
       </Card>
 
       <Card>

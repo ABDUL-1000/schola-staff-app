@@ -1,5 +1,6 @@
 import { FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useNotificationActions, useNotificationList } from '@/core/notifications'
 import type { AppNotification } from '@/core/notifications'
@@ -15,6 +16,9 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString()
 }
 
+/** The app screen for a notification's (web) link, if the app has one. */
+const screenFor = (link: string | null) => (link?.startsWith('/dashboard/hr/payslips') ? '/pay' : null)
+
 export default function NotificationsScreen() {
   const c = useColors()
   const list = useNotificationList()
@@ -24,7 +28,11 @@ export default function NotificationsScreen() {
 
   const renderItem = ({ item }: { item: AppNotification }) => (
     <Pressable
-      onPress={() => !item.readAt && readOne.mutate(item.id)}
+      onPress={() => {
+        if (!item.readAt) readOne.mutate(item.id)
+        const to = screenFor(item.link)
+        if (to) router.push(to)
+      }}
       style={({ pressed }) => [{ backgroundColor: item.readAt ? c.card : c.primarySoft, borderRadius: radius.md, padding: space(3.5), flexDirection: 'row', gap: space(3) }, pressed && { opacity: 0.85 }]}
     >
       <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: item.readAt ? 'transparent' : c.primary }} />

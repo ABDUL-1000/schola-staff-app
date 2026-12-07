@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { router } from 'expo-router'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText, get, post } from '@/core/api'
@@ -11,6 +12,9 @@ import { radius, space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
 import { LocationProblem, getClockInPosition, openLocationSettings } from '@/features/clock-in'
 import type { ClockInRule } from '@/features/clock-in'
+import { ClockMomentSheet, worked } from '@/features/clock-moment'
+import type { ClockMoment } from '@/features/clock-moment'
+import { confirm } from '@/core/confirm'
 
 interface Today {
   hasCheckedIn: boolean
@@ -46,20 +50,35 @@ export default function TodayScreen() {
   const teaching = useTeaching()
   // Every class you teach a subject in or are form teacher of, counted once.
   const classCount = new Set([...teaching.subjects.map((x) => x.classId), ...teaching.formClasses.map((x) => x.classId)]).size
+  const first = (session?.user.name ?? '').split(' ')[0]
+  // The welcome / see-you-tomorrow card after clocking in or out.
+  const [moment, setMoment] = useState<ClockMoment | null>(null)
   const check = useMutation({
     mutationFn: async (kind: 'check-in' | 'check-out') => {
-      // Clocking in must happen at school when the school has set its location.
-      const where = kind === 'check-in' && today.data?.clockIn?.locationRequired ? await getClockInPosition() : undefined
-      return post(`/staff/attendance/${kind}`, where)
+      // Clocking in and out must happen at school when the school has set its location.
+      const where = today.data?.clockIn?.locationRequired ? await getClockInPosition() : undefined
+      return post<{ checkinTime: string | null; checkoutTime: string | null; lateMinutes: number }>(`/staff/attendance/${kind}`, where)
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }),
+    onSuccess: (rec, kind) => {
+      setMoment({ kind: kind === 'check-in' ? 'in' : 'out', firstName: first, checkinTime: rec.checkinTime, checkoutTime: rec.checkoutTime, lateMinutes: rec.lateMinutes })
+      void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
+    },
   })
+
+  /** Clocking out can't be undone today, so check first if it's before closing time. */
+  const clockOut = async () => {
+    const closing = today.data?.policy.workdayClosingTime
+    const [h, m] = (closing ?? '').split(':').map(Number)
+    const now = new Date()
+    const early = Number.isFinite(h) && now.getHours() * 60 + now.getMinutes() < h * 60 + (m || 0)
+    if (early && !(await confirm('Clock out now?', `School closes at ${closing}. Once you clock out, you can't clock back in today.`, 'Clock out', false))) return
+    check.mutate('check-out')
+  }
 
   const day = DAYS[new Date().getDay()]
   const slots = timetable.data
     ? timetable.data.periods.map((p, i) => ({ period: p, entry: timetable.data.timetable[day]?.[i] ?? null })).filter((s) => s.entry)
     : []
-  const first = (session?.user.name ?? '').split(' ')[0]
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
@@ -84,13 +103,19 @@ export default function TodayScreen() {
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">My attendance</Txt>
-          {today.data?.record?.lateMinutes ? <Badge tone="warning" label={`${today.data.record.lateMinutes} min late`} /> : today.data?.hasCheckedIn ? <Badge tone="success" label="Checked in" /> : null}
+          {today.data?.hasCheckedOut ? (
+            <Badge tone="primary" label="Day complete" />
+          ) : today.data?.record?.lateMinutes ? (
+            <Badge tone="warning" label={`${today.data.record.lateMinutes} min late`} />
+          ) : today.data?.hasCheckedIn ? (
+            <Badge tone="success" label="Checked in" />
+          ) : null}
         </View>
         {today.data ? (
           <>
             <Txt tone="muted">
               {today.data.hasCheckedIn
-                ? `In at ${time(today.data.record?.checkinTime ?? null)}${today.data.hasCheckedOut ? `, out at ${time(today.data.record?.checkoutTime ?? null)}` : ''}`
+                ? `In at ${time(today.data.record?.checkinTime ?? null)}${today.data.hasCheckedOut ? `, out at ${time(today.data.record?.checkoutTime ?? null)} · ${worked(today.data.record?.checkinTime ?? null, today.data.record?.checkoutTime ?? null)} worked. See you tomorrow!` : ''}`
                 : `School opens at ${today.data.policy.workdayStartTime}`}
             </Txt>
             {!today.data.hasCheckedOut && (
@@ -98,14 +123,14 @@ export default function TodayScreen() {
                 title={today.data.hasCheckedIn ? 'Check out' : 'Check in'}
                 variant={today.data.hasCheckedIn ? 'outline' : 'primary'}
                 loading={check.isPending}
-                onPress={() => check.mutate(today.data.hasCheckedIn ? 'check-out' : 'check-in')}
+                onPress={() => (today.data.hasCheckedIn ? void clockOut() : check.mutate('check-in'))}
               />
             )}
-            {!today.data.hasCheckedIn && today.data.clockIn?.locationRequired ? (
+            {!today.data.hasCheckedOut && today.data.clockIn?.locationRequired ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
                 <Ionicons name="location-outline" size={16} color={c.muted} />
                 <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-                  Clock in at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
+                  Clock {today.data.hasCheckedIn ? 'out' : 'in'} at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
                 </Txt>
               </View>
             ) : null}
@@ -184,6 +209,7 @@ export default function TodayScreen() {
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </View>
       </Card>
+      <ClockMomentSheet moment={moment} onClose={() => setMoment(null)} />
     </Screen>
   )
 }

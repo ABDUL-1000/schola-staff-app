@@ -1,7 +1,7 @@
 import * as Location from 'expo-location'
 import { Linking } from 'react-native'
 
-/** Where the phone is, to prove you're at school when you clock in. */
+/** Where the phone is, to prove you're at school when you clock in or out. */
 export interface ClockInPosition {
   latitude: number
   longitude: number
@@ -34,7 +34,7 @@ export async function getClockInPosition(): Promise<ClockInPosition> {
   let perm = await Location.getForegroundPermissionsAsync()
   if (perm.status !== 'granted' && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync()
   if (perm.status !== 'granted') {
-    throw new LocationProblem('Your school needs your location to clock you in. Allow location for Schola Staff in Settings.', !perm.canAskAgain)
+    throw new LocationProblem('Your school needs your location to clock you in and out. Allow location for Schola Staff in Settings.', !perm.canAskAgain)
   }
   if (!(await Location.hasServicesEnabledAsync())) {
     throw new LocationProblem('Location is switched off on this phone. Turn it on and try again.')

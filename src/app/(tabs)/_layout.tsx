@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useLiveNotifications, useUnreadCount } from '@/core/notifications'
 import { useColors } from '@/core/ui'
 import { fonts } from '@/core/theme'
+import { useIsTertiary } from '@/features/tertiary/api'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 /** Tab icon (the navigator's colour can be null; Ionicons wants a string). */
@@ -15,6 +16,8 @@ export default function TabsLayout() {
   const c = useColors()
   const unread = useUnreadCount().data ?? 0
   useLiveNotifications()
+  // Tertiary institutions have courses, not classes: no class register, and Grades becomes Courses.
+  const tertiary = useIsTertiary()
   return (
     <Tabs
       screenOptions={{
@@ -26,8 +29,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: tabIcon('today-outline') }} />
-      <Tabs.Screen name="attendance" options={{ title: 'Attendance', tabBarIcon: tabIcon('checkbox-outline') }} />
-      <Tabs.Screen name="grades" options={{ title: 'Grades', tabBarIcon: tabIcon('school-outline') }} />
+      <Tabs.Screen name="attendance" options={{ title: 'Attendance', tabBarIcon: tabIcon('checkbox-outline'), href: tertiary ? null : undefined }} />
+      <Tabs.Screen name="grades" options={tertiary ? { title: 'Courses', tabBarIcon: tabIcon('library-outline') } : { title: 'Grades', tabBarIcon: tabIcon('school-outline') }} />
       <Tabs.Screen
         name="notifications"
         options={{

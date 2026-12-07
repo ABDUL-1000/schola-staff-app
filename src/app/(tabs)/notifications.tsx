@@ -1,6 +1,7 @@
 import { FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
+import type { Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useNotificationActions, useNotificationList } from '@/core/notifications'
 import type { AppNotification } from '@/core/notifications'
@@ -17,7 +18,14 @@ const ago = (iso: string) => {
 }
 
 /** The app screen for a notification's (web) link, if the app has one. */
-const screenFor = (link: string | null) => (link?.startsWith('/dashboard/hr/payslips') ? '/pay' : null)
+const SCREENS: [string, Href][] = [
+  ['/dashboard/hr/payslips', '/pay'],
+  // Tertiary: scores submitted / returned / approved, registrations to review.
+  ['/dashboard/tertiary/results', '/tertiary/results'],
+  ['/dashboard/tertiary/registrations', '/tertiary/advising'],
+  ['/dashboard/tertiary/courses', '/grades'],
+]
+const screenFor = (link: string | null): Href | null => (link ? (SCREENS.find(([web]) => link.startsWith(web))?.[1] ?? null) : null)
 
 export default function NotificationsScreen() {
   const c = useColors()

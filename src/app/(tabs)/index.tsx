@@ -10,6 +10,7 @@ import { useOfflineQueue } from '@/core/offline-queue'
 import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
+import { useIsTertiary, useMyCourses } from '@/features/tertiary/api'
 import { LocationProblem, getClockInPosition, openLocationSettings } from '@/features/clock-in'
 import type { ClockInRule } from '@/features/clock-in'
 import { ClockMomentSheet, worked } from '@/features/clock-moment'
@@ -50,6 +51,29 @@ export default function TodayScreen() {
   const teaching = useTeaching()
   // Every class you teach a subject in or are form teacher of, counted once.
   const classCount = new Set([...teaching.subjects.map((x) => x.classId), ...teaching.formClasses.map((x) => x.classId)]).size
+  // Tertiary institutions: courses this semester instead of classes.
+  const tertiary = useIsTertiary()
+  const courses = useMyCourses('', tertiary)
+  const courseList = courses.data?.courses ?? []
+  const work = tertiary
+    ? {
+        title: 'My courses',
+        q: courses,
+        stats: [
+          [courseList.length, courseList.length === 1 ? 'Course' : 'Courses'],
+          [courseList.reduce((t, x) => t + x.students, 0), 'Students'],
+          [`${courseList.filter((x) => x.status === 'APPROVED').length}/${courseList.length}`, 'Approved'],
+        ] as [number | string, string][],
+      }
+    : {
+        title: 'My classes',
+        q: teaching,
+        stats: [
+          [classCount, classCount === 1 ? 'Class' : 'Classes'],
+          [teaching.subjects.length, teaching.subjects.length === 1 ? 'Subject' : 'Subjects'],
+          [teaching.formClasses.length, 'Form class' + (teaching.formClasses.length === 1 ? '' : 'es')],
+        ] as [number | string, string][],
+      }
   const first = (session?.user.name ?? '').split(' ')[0]
   // The welcome / see-you-tomorrow card after clocking in or out.
   const [moment, setMoment] = useState<ClockMoment | null>(null)
@@ -84,11 +108,12 @@ export default function TodayScreen() {
 
   return (
     <Screen
-      refreshing={today.isRefetching || timetable.isRefetching || teaching.isRefetching}
+      refreshing={today.isRefetching || timetable.isRefetching || teaching.isRefetching || courses.isRefetching}
       onRefresh={() => {
         void today.refetch()
         void timetable.refetch()
         void teaching.refetch()
+        if (tertiary) void courses.refetch()
       }}
     >
       <Txt variant="display">
@@ -148,22 +173,16 @@ export default function TodayScreen() {
 
       <Card onPress={() => router.push('/grades')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="title">My classes</Txt>
+          <Txt variant="title">{work.title}</Txt>
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </View>
-        {teaching.isLoading ? (
+        {work.q.isLoading ? (
           <Txt tone="muted">Loading…</Txt>
-        ) : teaching.isError ? (
-          <Txt tone="danger">{errorText(teaching.error)}</Txt>
+        ) : work.q.isError ? (
+          <Txt tone="danger">{errorText(work.q.error)}</Txt>
         ) : (
           <View style={{ flexDirection: 'row', gap: space(2) }}>
-            {(
-              [
-                [classCount, classCount === 1 ? 'Class' : 'Classes'],
-                [teaching.subjects.length, teaching.subjects.length === 1 ? 'Subject' : 'Subjects'],
-                [teaching.formClasses.length, 'Form class' + (teaching.formClasses.length === 1 ? '' : 'es')],
-              ] as const
-            ).map(([n, label]) => (
+            {work.stats.map(([n, label]) => (
               <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: space(2), borderRadius: radius.md, backgroundColor: c.primarySoft }}>
                 <Txt variant="title" style={{ color: c.primary }}>
                   {n}

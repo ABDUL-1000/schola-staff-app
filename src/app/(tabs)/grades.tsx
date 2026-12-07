@@ -7,9 +7,16 @@ import { SelectField } from '@/core/picker'
 import { Button, Card, Empty, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { useTeaching, useTerms } from '@/features/grading/api'
+import { useIsTertiary } from '@/features/tertiary/api'
+import { TertiaryCoursesScreen } from '@/features/tertiary/courses-screen'
+
+/** The Grades tab: courses for a tertiary institution, class subjects for a basic/secondary school. */
+export default function GradesTab() {
+  return useIsTertiary() ? <TertiaryCoursesScreen /> : <GradesScreen />
+}
 
 /** Grades: score sheets for the subjects the teacher takes, and results for the classes they lead. */
-export default function GradesScreen() {
+function GradesScreen() {
   const c = useColors()
   const terms = useTerms()
   const teaching = useTeaching()

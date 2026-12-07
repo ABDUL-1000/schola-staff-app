@@ -9,12 +9,16 @@ import { useOfflineQueue } from '@/core/offline-queue'
 import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
+import { LocationProblem, getClockInPosition, openLocationSettings } from '@/features/clock-in'
+import type { ClockInRule } from '@/features/clock-in'
 
 interface Today {
   hasCheckedIn: boolean
   hasCheckedOut: boolean
   record: { checkinTime: string | null; checkoutTime: string | null; status: string; lateMinutes: number } | null
   policy: { workdayStartTime: string; workdayClosingTime: string }
+  /** Missing on older servers: then there's no location rule. */
+  clockIn?: ClockInRule
 }
 interface Period {
   id: string
@@ -43,7 +47,11 @@ export default function TodayScreen() {
   // Every class you teach a subject in or are form teacher of, counted once.
   const classCount = new Set([...teaching.subjects.map((x) => x.classId), ...teaching.formClasses.map((x) => x.classId)]).size
   const check = useMutation({
-    mutationFn: (kind: 'check-in' | 'check-out') => post(`/staff/attendance/${kind}`),
+    mutationFn: async (kind: 'check-in' | 'check-out') => {
+      // Clocking in must happen at school when the school has set its location.
+      const where = kind === 'check-in' && today.data?.clockIn?.locationRequired ? await getClockInPosition() : undefined
+      return post(`/staff/attendance/${kind}`, where)
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }),
   })
 
@@ -93,7 +101,20 @@ export default function TodayScreen() {
                 onPress={() => check.mutate(today.data.hasCheckedIn ? 'check-out' : 'check-in')}
               />
             )}
-            {check.error ? <Notice tone="danger" text={errorText(check.error)} /> : null}
+            {!today.data.hasCheckedIn && today.data.clockIn?.locationRequired ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
+                <Ionicons name="location-outline" size={16} color={c.muted} />
+                <Txt variant="small" tone="muted" style={{ flex: 1 }}>
+                  Clock in at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
+                </Txt>
+              </View>
+            ) : null}
+            {check.error ? (
+              <>
+                <Notice tone="danger" text={check.error instanceof LocationProblem ? check.error.message : errorText(check.error)} />
+                {check.error instanceof LocationProblem && check.error.openSettings ? <Button title="Open settings" variant="outline" onPress={openLocationSettings} /> : null}
+              </>
+            ) : null}
           </>
         ) : (
           <Txt tone="muted">{today.isError ? errorText(today.error) : 'Loading…'}</Txt>

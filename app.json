@@ -52,6 +52,14 @@
         {
           "faceIDPermission": "Allow Schola Staff to use Face ID to unlock the app."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Schola Staff checks you're at school when you clock in.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
       ]
     ],
     "scheme": "schola-staff",

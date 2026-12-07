@@ -1,0 +1,132 @@
+import { View } from 'react-native'
+import { router } from 'expo-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ionicons } from '@expo/vector-icons'
+import { errorText, get, post } from '@/core/api'
+import { useAuth } from '@/core/auth'
+import { useUnreadCount } from '@/core/notifications'
+import { useOfflineQueue } from '@/core/offline-queue'
+import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
+import { space } from '@/core/theme'
+
+interface Today {
+  hasCheckedIn: boolean
+  hasCheckedOut: boolean
+  record: { checkinTime: string | null; checkoutTime: string | null; status: string; lateMinutes: number } | null
+  policy: { workdayStartTime: string; workdayClosingTime: string }
+}
+interface Period {
+  id: string
+  label: string
+  startTime: string
+  endTime: string
+  periodType: string
+}
+interface Timetable {
+  periods: Period[]
+  timetable: Record<string, ({ subject: { name: string } | null; class: { name: string } | null } | null)[]>
+}
+
+const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+
+export default function TodayScreen() {
+  const { session } = useAuth()
+  const c = useColors()
+  const qc = useQueryClient()
+  const unread = useUnreadCount().data ?? 0
+  const queue = useOfflineQueue()
+  const today = useQuery({ queryKey: ['attendance', 'today'], queryFn: () => get<Today>('/staff/attendance/today') })
+  const timetable = useQuery({ queryKey: ['timetable'], queryFn: () => get<Timetable>('/staff/timetable') })
+  const check = useMutation({
+    mutationFn: (kind: 'check-in' | 'check-out') => post(`/staff/attendance/${kind}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }),
+  })
+
+  const day = DAYS[new Date().getDay()]
+  const slots = timetable.data
+    ? timetable.data.periods.map((p, i) => ({ period: p, entry: timetable.data.timetable[day]?.[i] ?? null })).filter((s) => s.entry)
+    : []
+  const first = (session?.user.name ?? '').split(' ')[0]
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+
+  return (
+    <Screen
+      refreshing={today.isRefetching || timetable.isRefetching}
+      onRefresh={() => {
+        void today.refetch()
+        void timetable.refetch()
+      }}
+    >
+      <Txt variant="display">
+        {greeting}
+        {first ? `, ${first}` : ''}
+      </Txt>
+      <Txt tone="muted">{new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</Txt>
+
+      {queue.pending.length > 0 && <Notice text={`${queue.pending.length} register${queue.pending.length === 1 ? '' : 's'} waiting to sync. They'll be sent when you're back online.`} />}
+      {queue.failed.length > 0 && <Notice tone="danger" text={`${queue.failed.length} register${queue.failed.length === 1 ? '' : 's'} couldn't be saved. Open Attendance to see why.`} />}
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Txt variant="title">My attendance</Txt>
+          {today.data?.record?.lateMinutes ? <Badge tone="warning" label={`${today.data.record.lateMinutes} min late`} /> : today.data?.hasCheckedIn ? <Badge tone="success" label="Checked in" /> : null}
+        </View>
+        {today.data ? (
+          <>
+            <Txt tone="muted">
+              {today.data.hasCheckedIn
+                ? `In at ${time(today.data.record?.checkinTime ?? null)}${today.data.hasCheckedOut ? `, out at ${time(today.data.record?.checkoutTime ?? null)}` : ''}`
+                : `School opens at ${today.data.policy.workdayStartTime}`}
+            </Txt>
+            {!today.data.hasCheckedOut && (
+              <Button
+                title={today.data.hasCheckedIn ? 'Check out' : 'Check in'}
+                variant={today.data.hasCheckedIn ? 'outline' : 'primary'}
+                loading={check.isPending}
+                onPress={() => check.mutate(today.data.hasCheckedIn ? 'check-out' : 'check-in')}
+              />
+            )}
+            {check.error ? <Notice tone="danger" text={errorText(check.error)} /> : null}
+          </>
+        ) : (
+          <Txt tone="muted">{today.isError ? errorText(today.error) : 'Loading…'}</Txt>
+        )}
+      </Card>
+
+      <Card>
+        <Txt variant="title">{"Today's classes"}</Txt>
+        {timetable.isLoading ? (
+          <Txt tone="muted">Loading…</Txt>
+        ) : !slots.length ? (
+          <Txt tone="muted">No classes on your timetable today.</Txt>
+        ) : (
+          slots.map(({ period, entry }) => (
+            <View key={period.id} style={{ flexDirection: 'row', gap: space(3), paddingVertical: space(1.5), borderTopWidth: 1, borderTopColor: c.border }}>
+              <Txt variant="small" tone="muted" style={{ width: 82 }}>
+                {period.startTime}–{period.endTime}
+              </Txt>
+              <View style={{ flex: 1 }}>
+                <Txt weight="medium">{entry?.subject?.name ?? period.label}</Txt>
+                <Txt variant="small" tone="muted">
+                  {entry?.class?.name ?? ''}
+                </Txt>
+              </View>
+            </View>
+          ))
+        )}
+      </Card>
+
+      <Card onPress={() => router.push('/notifications')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <Ionicons name="notifications-outline" size={22} color={c.primary} />
+          <Txt weight="medium" style={{ flex: 1 }}>
+            {unread ? `${unread} unread notification${unread === 1 ? '' : 's'}` : 'No new notifications'}
+          </Txt>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </View>
+      </Card>
+    </Screen>
+  )
+}

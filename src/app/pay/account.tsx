@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { api, errorText } from '@/core/api'
-import { Button, Field, Notice, Txt, useColors } from '@/core/ui'
-import { fonts, radius, space } from '@/core/theme'
+import { Button, Field, Notice, PasswordField, Txt, useColors } from '@/core/ui'
+import { radius, space } from '@/core/theme'
+import { OptionSheet } from '@/core/picker'
 import { BANK, useBanks } from '@/features/pay/api'
 import type { MyAccount } from '@/features/pay/api'
 
@@ -108,7 +108,7 @@ export default function SalaryAccountScreen() {
         </View>
 
         <View style={{ gap: space(1) }}>
-          <Field label="Your Schola password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" autoCapitalize="none" />
+          <PasswordField label="Your Schola password" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
           <Txt variant="small" tone="muted">
             To confirm it’s really you.
           </Txt>
@@ -119,70 +119,19 @@ export default function SalaryAccountScreen() {
         <Button title="Send for approval" loading={saving} disabled={!resolved || !password} onPress={() => void save()} />
       </ScrollView>
 
-      <BankPicker
+      <OptionSheet
         open={picking}
-        banks={banks.data?.banks ?? []}
+        title="Choose your bank"
+        searchable
+        value={bank?.code ?? null}
+        options={(banks.data?.banks ?? []).map((b) => ({ label: b.name, value: b.code }))}
         onClose={() => setPicking(false)}
-        onPick={(b) => {
-          setBank(b)
+        onPick={(code) => {
+          const b = banks.data?.banks.find((x) => x.code === code)
+          if (b) setBank(b)
           setPicking(false)
         }}
       />
     </KeyboardAvoidingView>
-  )
-}
-
-/** Searchable bank list (there are a few hundred). */
-function BankPicker({ open, banks, onClose, onPick }: { open: boolean; banks: { name: string; code: string }[]; onClose: () => void; onPick: (b: { name: string; code: string }) => void }) {
-  const c = useColors()
-  const [q, setQ] = useState('')
-  const shown = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return s ? banks.filter((b) => b.name.toLowerCase().includes(s)) : banks
-  }, [banks, q])
-
-  return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={() => setQ('')}>
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: c.appBg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', padding: space(4), gap: space(3) }}>
-          <Txt variant="title" style={{ flex: 1 }}>
-            Choose your bank
-          </Txt>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
-            <Ionicons name="close" size={24} color={c.text} />
-          </Pressable>
-        </View>
-        <View style={{ paddingHorizontal: space(4), paddingBottom: space(2) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: c.card, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, paddingHorizontal: space(3) }}>
-            <Ionicons name="search" size={18} color={c.muted} />
-            <TextInput
-              value={q}
-              onChangeText={setQ}
-              placeholder="Search banks"
-              placeholderTextColor={c.muted}
-              autoCorrect={false}
-              style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}
-            />
-          </View>
-        </View>
-        <FlatList
-          data={shown}
-          keyExtractor={(b) => `${b.code}-${b.name}`}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: space(4), paddingBottom: space(6) }}
-          ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: c.border }} />}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => onPick(item)} style={({ pressed }) => [{ paddingVertical: space(3.5) }, pressed && { opacity: 0.6 }]}>
-              <Txt>{item.name}</Txt>
-            </Pressable>
-          )}
-          ListEmptyComponent={
-            <Txt tone="muted" style={{ textAlign: 'center', paddingTop: space(8) }}>
-              No bank matches “{q}”.
-            </Txt>
-          }
-        />
-      </SafeAreaView>
-    </Modal>
   )
 }

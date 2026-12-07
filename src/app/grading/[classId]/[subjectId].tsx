@@ -1,0 +1,321 @@
+import { useMemo, useRef, useState } from 'react'
+import type { ComponentRef } from 'react'
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native'
+import { Stack, useLocalSearchParams } from 'expo-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ionicons } from '@expo/vector-icons'
+import { api, errorText, get } from '@/core/api'
+import { useAuth } from '@/core/auth'
+import { shortDate } from '@/core/date-field'
+import { Badge, Button, Card, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { fonts, radius, space } from '@/core/theme'
+import { CA_FIELD, EMPTY, savedScores, sheetPath, sheetRules } from '@/features/grading/api'
+import type { Gradebook, ScoreRow, Scores } from '@/features/grading/api'
+import { useScoreDraft } from '@/features/grading/score-draft'
+
+const MODE_LABEL = { MANUAL_ONLY: 'Typed scores', CBT_ONLY: '100% CBT', HYBRID: 'CBT + essay' } as const
+type InputRef = ComponentRef<typeof TextInput>
+const NUM_KEYBOARD = Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'
+
+/** One subject's score sheet for a class: CA and exam scores, totals and grades. */
+export default function ScoreSheetScreen() {
+  const { classId, subjectId, termId, title } = useLocalSearchParams<{ classId: string; subjectId: string; termId: string; title?: string }>()
+  const c = useColors()
+  const qc = useQueryClient()
+  const { session } = useAuth()
+  const path = sheetPath(termId, classId, subjectId)
+  const sheet = useQuery({
+    queryKey: ['gradebook', termId, classId, subjectId],
+    queryFn: () => get<Gradebook>(path),
+    // Never reload under the teacher's typing.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+  const gb = sheet.data
+  const rules = useMemo(() => sheetRules(gb), [gb])
+  const saved = useMemo(() => savedScores(gb), [gb])
+  const draft = useScoreDraft({ staffId: session?.user.id, termId, classId, subjectId, saved, savedAt: gb?.lastSavedAt })
+
+  // What's on screen: the teacher's edits on top of the saved scores.
+  const [edits, setEdits] = useState<Scores | null>(null)
+  const scores: Scores = edits ?? saved ?? {}
+  const [rowError, setRowError] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const locked = !!gb?.lock?.locked
+
+  // Inputs in order, so "next" on the keyboard moves along the row, then down.
+  const inputs = useRef(new Map<string, InputRef | null>())
+  const order = (gb?.students ?? []).flatMap((s) => rules.inputs.filter((i) => i.editable).map((i) => `${s.studentId}:${i.field}`))
+  const focusNext = (key: string) => {
+    const i = order.indexOf(key)
+    const next = i >= 0 ? order[i + 1] : undefined
+    if (next) inputs.current.get(next)?.focus()
+  }
+
+  /** Returns false when the value is refused (over the column's maximum). */
+  const change = (studentId: string, name: string, field: keyof ScoreRow, value: string): boolean => {
+    if (locked) return false
+    const current = scores[studentId] ?? EMPTY
+    if (field !== 'teacherRemark') {
+      const limit = rules.fieldMax(field, current)
+      if (limit !== null && Number(value) > limit) {
+        setRowError((e) => ({ ...e, [studentId]: `${rules.fieldLabel(field)} is out of ${limit}. ${value} isn't allowed for ${name}.` }))
+        return false
+      }
+    }
+    setRowError((e) => (e[studentId] ? { ...e, [studentId]: '' } : e))
+    const next: Scores = { ...scores, [studentId]: { ...current, [field]: field === 'teacherRemark' ? value : Math.max(0, Number(value) || 0) } }
+    setEdits(next)
+    draft.recordEdit(next)
+    return true
+  }
+
+  const restore = () => {
+    if (!draft.offer || !saved) return
+    const next: Scores = { ...saved }
+    for (const id of Object.keys(saved)) if (draft.offer.scores[id]) next[id] = { ...EMPTY, ...draft.offer.scores[id] }
+    setEdits(next)
+    draft.recordEdit(next)
+  }
+
+  const save = async (allowIncomplete = false) => {
+    if (!gb) return
+    for (const s of gb.students) {
+      const row = scores[s.studentId]
+      if (!row) continue
+      const bad = rules.caColumns.find((col) => row[CA_FIELD[col.slot]] > col.maxScore)
+      if (bad) return Alert.alert('Check the scores', `${s.fullname}: ${bad.name} can't be more than ${bad.maxScore}.`)
+      if (row.examCbtScore + row.examEssayScore > rules.examMax) return Alert.alert('Check the scores', `${s.fullname}: ${rules.examName} can't be more than ${rules.examMax}.`)
+    }
+    if (!allowIncomplete) {
+      const incomplete = gb.students.map((s) => ({ name: s.fullname, missing: rules.missingFor(scores[s.studentId]) })).filter((s) => s.missing.length)
+      if (incomplete.length) {
+        const lines = incomplete.slice(0, 6).map((s) => `• ${s.name}: ${s.missing.join(', ')}`)
+        if (incomplete.length > 6) lines.push(`…and ${incomplete.length - 6} more`)
+        return Alert.alert(
+          `${incomplete.length} student${incomplete.length === 1 ? ' has' : 's have'} missing scores`,
+          `${lines.join('\n')}\n\nFill them in, or save anyway if a score really is 0.`,
+          [
+            { text: 'Go back', style: 'cancel' },
+            { text: 'Save anyway', onPress: () => void save(true) },
+          ],
+        )
+      }
+    }
+    const updates = Object.entries(scores).map(([studentId, row]) => {
+      const r = { ...EMPTY, ...row }
+      return { studentId, ...r, teacherRemark: rules.compute(r).remark }
+    })
+    setSaving(true)
+    try {
+      await api.post(path, updates)
+      draft.clearAfterSave()
+      await qc.invalidateQueries({ queryKey: ['gradebook', termId, classId, subjectId] })
+      setEdits(null)
+      Alert.alert('Scores saved', 'Totals, grades and positions are updated.')
+    } catch (e) {
+      Alert.alert("Couldn't save the scores", errorText(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const syncCbt = async () => {
+    if (draft.hasUnsaved) return Alert.alert('Save first', 'Save your scores first, then bring in the CBT scores.')
+    setSyncing(true)
+    try {
+      const r = await api.post(`${path}/sync-cbt`)
+      await qc.invalidateQueries({ queryKey: ['gradebook', termId, classId, subjectId] })
+      Alert.alert('CBT scores added', (r.data?.message as string) || 'Test and exam scores from CBT are in the sheet.')
+    } catch (e) {
+      Alert.alert("Couldn't add CBT scores", errorText(e, 'No CBT attempts found.'))
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  if (sheet.isLoading) return <Loading label="Loading the score sheet…" />
+  if (sheet.isError || !gb)
+    return (
+      <View style={{ flex: 1, backgroundColor: c.appBg, padding: space(4), gap: space(3) }}>
+        <Notice tone="danger" text={errorText(sheet.error, "Couldn't load the score sheet")} />
+        <Button title="Try again" variant="outline" onPress={() => void sheet.refetch()} />
+      </View>
+    )
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      <Stack.Screen options={{ title: title || 'Score sheet' }} />
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
+          <Txt variant="small" tone="muted" style={{ flex: 1 }}>
+            {rules.summary} = 100
+          </Txt>
+          <Badge label={MODE_LABEL[rules.mode]} tone="muted" />
+        </View>
+
+        {gb.lock?.status === 'PUBLISHED' ? (
+          <Notice
+            tone={locked ? 'warning' : 'primary'}
+            text={
+              locked
+                ? `These results were published${gb.lock.publishedAt ? ` on ${shortDate(gb.lock.publishedAt)}` : ''} and are locked. If something is wrong, ask the school to reopen them.`
+                : 'The school reopened these results for corrections. Make your changes and save; the school publishes again.'
+            }
+          />
+        ) : null}
+
+        {draft.offer && !locked ? (
+          <Card style={{ borderWidth: 1, borderColor: c.primary }}>
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              <Ionicons name="time-outline" size={20} color={c.primary} />
+              <View style={{ flex: 1 }}>
+                <Txt weight="semibold">You have unsaved scores</Txt>
+                <Txt variant="small" tone="muted">
+                  {draft.offer.students} student{draft.offer.students === 1 ? '' : 's'}, last edited {new Date(draft.offer.editedAt).toLocaleString()}.
+                </Txt>
+                {draft.offer.outOfDate ? (
+                  <Txt variant="small" tone="warning">
+                    Scores were saved after this, maybe on another device. Restoring replaces them with these older entries.
+                  </Txt>
+                ) : null}
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              <Button title="Discard" variant="outline" onPress={draft.discard} style={{ flex: 1 }} />
+              <Button title="Restore" onPress={restore} style={{ flex: 1 }} />
+            </View>
+          </Card>
+        ) : null}
+
+        {rules.mode !== 'MANUAL_ONLY' && !locked ? (
+          <Button title="Bring in CBT scores" variant="outline" loading={syncing} icon={<Ionicons name="sync" size={18} color={c.text} />} onPress={() => void syncCbt()} />
+        ) : null}
+
+        {gb.students.length === 0 ? (
+          <Notice text="No students are enrolled in this class." />
+        ) : (
+          gb.students.map((s, idx) => {
+            const row = scores[s.studentId] ?? EMPTY
+            const res = rules.compute(row)
+            return (
+              <Card key={s.studentId}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+                  <Txt variant="small" tone="muted" style={{ width: 22 }}>
+                    {idx + 1}.
+                  </Txt>
+                  <View style={{ flex: 1 }}>
+                    <Txt weight="semibold" numberOfLines={1}>
+                      {s.fullname}
+                    </Txt>
+                    {s.regNumber ? (
+                      <Txt variant="small" tone="muted">
+                        {s.regNumber}
+                      </Txt>
+                    ) : null}
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Txt variant="title">{res.total}</Txt>
+                    <Badge label={res.grade} tone={res.total === 0 ? 'muted' : res.grade.startsWith('A') ? 'success' : res.grade.startsWith('F') ? 'danger' : 'primary'} />
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: space(2) }}>
+                  {rules.inputs.map((inp) => {
+                    const key = `${s.studentId}:${inp.field}`
+                    return (
+                      <View key={inp.field} style={{ flex: 1, gap: 2 }}>
+                        <Txt variant="small" tone="muted" numberOfLines={1} style={{ textAlign: 'center' }}>
+                          {inp.label} /{inp.max}
+                        </Txt>
+                        <ScoreInput
+                          ref={(r) => {
+                            inputs.current.set(key, r)
+                          }}
+                          value={row[inp.field] as number}
+                          editable={inp.editable && !locked}
+                          onChange={(v) => change(s.studentId, s.fullname, inp.field, v)}
+                          onNext={() => focusNext(key)}
+                        />
+                      </View>
+                    )
+                  })}
+                </View>
+                {rowError[s.studentId] ? (
+                  <Txt variant="small" tone="danger">
+                    {rowError[s.studentId]}
+                  </Txt>
+                ) : null}
+
+                <TextInput
+                  value={res.remark}
+                  onChangeText={(t) => change(s.studentId, s.fullname, 'teacherRemark', t)}
+                  editable={!locked}
+                  placeholder="Remark (fills in from the grade)"
+                  placeholderTextColor={c.muted}
+                  style={{ minHeight: 40, borderRadius: radius.sm, borderWidth: 1, borderColor: c.border, paddingHorizontal: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 14, opacity: locked ? 0.6 : 1 }}
+                />
+              </Card>
+            )
+          })
+        )}
+      </ScrollView>
+
+      {!locked && gb.students.length > 0 ? (
+        <View style={{ padding: space(3), paddingBottom: space(6), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
+          {draft.status !== 'idle' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
+              <Ionicons name={draft.status === 'local' ? 'cloud-offline-outline' : 'cloud-done-outline'} size={14} color={c.muted} />
+              <Txt variant="small" tone="muted" style={{ flex: 1 }}>
+                {draft.status === 'saving'
+                  ? 'Backing up your draft…'
+                  : draft.status === 'local'
+                    ? 'Unsaved scores are kept on this phone.'
+                    : 'Draft backed up. Press Save when you’re done.'}
+              </Txt>
+            </View>
+          ) : null}
+          <Button title="Save scores" loading={saving} icon={<Ionicons name="save-outline" size={18} color={c.white} />} onPress={() => void save()} />
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
+  )
+}
+
+/** A score box: keeps what's typed (e.g. "12.") until it's a number. */
+function ScoreInput({ ref, value, editable, onChange, onNext }: { ref: (r: InputRef | null) => void; value: number; editable: boolean; onChange: (v: string) => boolean; onNext: () => void }) {
+  const c = useColors()
+  const [text, setText] = useState<string | null>(null)
+  const shown = text ?? (value ? String(value) : '')
+  return (
+      <TextInput
+        ref={ref}
+        value={shown}
+        editable={editable}
+        onChangeText={(t) => {
+          const clean = t.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')
+          if (onChange(clean)) setText(clean)
+        }}
+        onBlur={() => setText(null)}
+        keyboardType={NUM_KEYBOARD}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={onNext}
+        selectTextOnFocus
+        placeholder="0"
+        placeholderTextColor={c.muted}
+        style={{
+          height: 44,
+          borderRadius: radius.sm,
+          borderWidth: 1,
+          borderColor: c.border,
+          backgroundColor: editable ? c.card : c.appBg,
+          textAlign: 'center',
+          color: c.text,
+          fontFamily: fonts.semibold,
+          fontSize: 16,
+        }}
+      />
+  )
+}

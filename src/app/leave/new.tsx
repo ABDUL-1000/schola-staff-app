@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native'
+import { router } from 'expo-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { api, errorText } from '@/core/api'
+import { DateField, dayKey } from '@/core/date-field'
+import { SelectField } from '@/core/picker'
+import { Button, Card, Txt, useColors } from '@/core/ui'
+import { fonts, radius, space } from '@/core/theme'
+import { LEAVE_TYPES } from '@/features/leave'
+
+/** Ask the school for leave. */
+export default function NewLeaveScreen() {
+  const c = useColors()
+  const qc = useQueryClient()
+  const [leaveType, setLeaveType] = useState('ANNUAL')
+  const [start, setStart] = useState<string | null>(null)
+  const [end, setEnd] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ready = !!start && !!end && end >= start && !!reason.trim()
+
+  const submit = async () => {
+    if (!ready) return
+    setBusy(true)
+    try {
+      await api.post('/staff/hr/leave-requests', { leaveType, startDate: start, endDate: end, reason: reason.trim() })
+      await qc.invalidateQueries({ queryKey: ['leave'] })
+      Alert.alert('Request sent', 'The school will review it. You’ll be notified of the answer.')
+      router.back()
+    } catch (e) {
+      Alert.alert("Couldn't send the request", errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }} keyboardShouldPersistTaps="handled">
+        <Card style={{ gap: space(3) }}>
+          <SelectField label="Type of leave" value={leaveType} onChange={setLeaveType} options={LEAVE_TYPES} />
+          <View style={{ flexDirection: 'row', gap: space(3) }}>
+            <DateField
+              label="From"
+              value={start}
+              min={dayKey(new Date())}
+              onChange={(v) => {
+                setStart(v)
+                if (end && end < v) setEnd(null)
+              }}
+            />
+            <DateField label="To" value={end} min={start ?? dayKey(new Date())} onChange={setEnd} />
+          </View>
+          <View style={{ gap: space(1.5) }}>
+            <Txt variant="small" weight="medium" tone="muted">
+              Reason
+            </Txt>
+            <TextInput
+              value={reason}
+              onChangeText={setReason}
+              multiline
+              placeholder="Briefly explain the reason…"
+              placeholderTextColor={c.muted}
+              style={{ minHeight: 110, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }}
+            />
+          </View>
+        </Card>
+        <Button title="Send request" loading={busy} disabled={!ready} onPress={() => void submit()} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  )
+}

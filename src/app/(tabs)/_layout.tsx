@@ -27,6 +27,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: tabIcon('today-outline') }} />
       <Tabs.Screen name="attendance" options={{ title: 'Attendance', tabBarIcon: tabIcon('checkbox-outline') }} />
+      <Tabs.Screen name="grades" options={{ title: 'Grades', tabBarIcon: tabIcon('school-outline') }} />
       <Tabs.Screen
         name="notifications"
         options={{

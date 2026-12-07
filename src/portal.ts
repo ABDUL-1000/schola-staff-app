@@ -32,9 +32,16 @@ export const portal: PortalConfig = {
   loginPath: '/staff/auth/login',
   refreshPath: '/staff/auth/refresh-token',
   name: 'Staff',
-  readLogin: (d) => ({
-    user: { id: d.staff.id, name: d.staff.fullname, email: d.staff.email ?? null, photo: d.staff.profileImage ?? null, schoolId: d.staff.schoolId ?? null },
-    accessToken: d.tokens.accessToken,
-    refreshToken: d.tokens.refreshToken,
-  }),
+  // The API returns the staff fields at the top level: { id, fullname, ..., tokens }.
+  // (A nested { staff } is accepted too.)
+  readLogin: (d) => {
+    const s = d?.staff ?? d
+    const tokens = d?.tokens ?? {}
+    if (!s?.id || !tokens.accessToken) throw new Error('Sign-in failed. Please try again.')
+    return {
+      user: { id: s.id, name: s.fullname, email: s.email ?? null, photo: s.profileImage ?? null, schoolId: s.schoolId ?? null },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    }
+  },
 }

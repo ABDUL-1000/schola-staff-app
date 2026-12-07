@@ -13,8 +13,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/core/auth'
 import { colors, darkColors, fonts } from '@/core/theme'
+import { loadTheme } from '@/core/appearance'
 
 void SplashScreen.preventAutoHideAsync()
+// Light / dark / same as phone, as chosen in Settings.
+void loadTheme()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
@@ -71,6 +74,21 @@ function Navigator() {
           <Stack.Screen name="pay/index" options={{ ...header, title: 'Pay & payslips' }} />
           <Stack.Screen name="pay/[id]" options={{ ...header, title: 'Payslip' }} />
           <Stack.Screen name="pay/account" options={{ ...header, title: 'Salary account' }} />
+          <Stack.Screen name="grading/[classId]/[subjectId]" options={{ ...header, title: 'Score sheet' }} />
+          <Stack.Screen name="results/[classId]" options={{ ...header, title: 'Class results' }} />
+          <Stack.Screen name="results/[classId]/[studentId]" options={{ ...header, title: 'Report card' }} />
+          <Stack.Screen name="settings/profile" options={{ ...header, title: 'Profile' }} />
+          <Stack.Screen name="settings/password" options={{ ...header, title: 'Password' }} />
+          <Stack.Screen name="settings/appearance" options={{ ...header, title: 'Appearance' }} />
+          <Stack.Screen name="id-card" options={{ ...header, title: 'My ID card' }} />
+          <Stack.Screen name="appointment-letter" options={{ ...header, title: 'Appointment letter' }} />
+          <Stack.Screen name="leave" options={{ ...header, title: 'Leave requests' }} />
+          <Stack.Screen name="leave/new" options={{ ...header, title: 'Request leave' }} />
+          <Stack.Screen name="my-attendance" options={{ ...header, title: 'My attendance' }} />
+          <Stack.Screen name="announcements" options={{ ...header, title: 'Announcements' }} />
+          <Stack.Screen name="fees" options={{ ...header, title: 'Student fees' }} />
+          <Stack.Screen name="fees/[studentId]" options={{ ...header, title: 'Student fees' }} />
+          <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: 'Student fees' }} />
         </Stack.Protected>
       </Stack>
     </>

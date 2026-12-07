@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Ionicons } from '@expo/vector-icons'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native'
 import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -91,6 +93,27 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
           {error}
         </Txt>
       ) : null}
+    </View>
+  )
+}
+
+/** A password field with an eye button to show or hide what was typed. */
+export function PasswordField({ label, error, ...props }: Omit<TextInputProps, 'secureTextEntry'> & { label: string; error?: string }) {
+  const c = useColors()
+  const [shown, setShown] = useState(false)
+  return (
+    <View>
+      <Field label={label} error={error} autoCapitalize="none" autoCorrect={false} {...props} secureTextEntry={!shown} style={[{ paddingRight: 48 }, props.style]} />
+      <Pressable
+        onPress={() => setShown((s) => !s)}
+        accessibilityRole="button"
+        accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+        hitSlop={8}
+        // Sits over the input (below the label), whatever the error line does.
+        style={{ position: 'absolute', right: 0, top: Math.round(size.small * 1.45) + space(1.5), width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Ionicons name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color={c.muted} />
+      </Pressable>
     </View>
   )
 }

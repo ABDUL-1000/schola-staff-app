@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Image, KeyboardAvoidingView, Platform, View } from 'react-native'
 import { useAuth } from '@/core/auth'
 import { errorText } from '@/core/api'
-import { Button, Card, Field, Notice, Screen, Txt } from '@/core/ui'
+import { Button, Card, Field, Notice, PasswordField, Screen, Txt } from '@/core/ui'
 import { space } from '@/core/theme'
 import { portal } from '@/portal'
 
@@ -40,7 +40,7 @@ export default function SignIn() {
         </View>
         <Card style={{ gap: space(4) }}>
           <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" placeholder="you@school.com" />
-          <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" placeholder="••••••••" onSubmitEditing={() => void submit()} />
+          <PasswordField label="Password" value={password} onChangeText={setPassword} autoComplete="password" textContentType="password" placeholder="••••••••" onSubmitEditing={() => void submit()} />
           {error ? <Notice tone="danger" text={error} /> : null}
           <Button title="Sign in" onPress={() => void submit()} loading={busy} />
         </Card>

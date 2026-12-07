@@ -1,0 +1,206 @@
+import { Alert, Pressable, View } from 'react-native'
+import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { errorText } from '@/core/api'
+import { confirm } from '@/core/confirm'
+import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
+import { radius, space } from '@/core/theme'
+import { closeQuiz, deleteQuiz, publishQuiz, quizState, setResults, updateQuiz, useMyQuizzes, useQuiz, useQuizAction, withoutQuestion } from '@/features/teach/api'
+import { QuestionView } from '@/features/teach/ui'
+
+type IconName = React.ComponentProps<typeof Ionicons>['name']
+
+/** One quiz: its questions, adding more (write / AI / past questions), publishing it to the class and releasing results. */
+export default function QuizScreen() {
+  const { id, topic } = useLocalSearchParams<{ id: string; topic?: string }>()
+  const c = useColors()
+  const q = useQuiz(id)
+  const summary = useMyQuizzes().data?.exams.find((x) => x.id === id)
+  const remove = useQuizAction((qid: string) => updateQuiz(id, withoutQuestion(q.data!, qid)))
+  const publish = useQuizAction(() => publishQuiz(id))
+  const results = useQuizAction((on: boolean) => setResults(id, on))
+  const close = useQuizAction(() => closeQuiz(id))
+  const del = useQuizAction(() => deleteQuiz(id))
+
+  if (q.isLoading) return <Loading />
+  if (q.isError || !q.data)
+    return (
+      <Screen edges={['bottom']}>
+        <Notice tone="danger" text={errorText(q.error, "Couldn't load this quiz")} />
+        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+      </Screen>
+    )
+
+  const quiz = q.data
+  const st = quizState(quiz)
+  const draft = quiz.status === 'DRAFT'
+  const questions = quiz.sections.flatMap((s) => s.questions)
+  const subject = summary?.subject.name ?? ''
+  const className = summary?.class.name ?? ''
+  const live = quiz.status === 'PUBLISHED' && quiz.isVerified
+
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
+    try {
+      await fn()
+      if (done) Alert.alert(done)
+    } catch (e) {
+      Alert.alert('Something went wrong', errorText(e))
+    }
+  }
+
+  const addWays: { icon: IconName; title: string; text: string; go: () => void }[] = [
+    {
+      icon: 'sparkles-outline',
+      title: 'Generate with AI',
+      text: 'Pick a topic from the curriculum',
+      go: () => router.push({ pathname: '/quizzes/[id]/ai', params: { id, subject, className, topic: topic ?? '' } }),
+    },
+    {
+      icon: 'school-outline',
+      title: 'WAEC / JAMB past questions',
+      text: 'Choose from the question bank',
+      go: () => router.push({ pathname: '/past-questions', params: { examId: id, subject } }),
+    },
+    { icon: 'create-outline', title: 'Write a question', text: 'Type your own', go: () => router.push({ pathname: '/quizzes/[id]/write', params: { id } }) },
+  ]
+
+  return (
+    <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+      <Stack.Screen options={{ title: quiz.title }} />
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(2) }}>
+          <View style={{ flex: 1 }}>
+            <Txt variant="title">{quiz.title}</Txt>
+            {subject ? (
+              <Txt tone="muted">
+                {subject} · {className}
+              </Txt>
+            ) : null}
+          </View>
+          <Badge label={st.label} tone={st.tone} />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4), marginTop: space(1) }}>
+          <Info label="Questions" value={String(questions.length)} />
+          <Info label="Marks" value={String(Number(quiz.totalScore))} />
+          <Info label="Time" value={quiz.allocatedTime ? `${quiz.allocatedTime} min` : 'None'} />
+          <Info label="Passcode" value={quiz.passcode ?? '—'} />
+        </View>
+        {quiz.reviewStatus === 'REJECTED' && quiz.reviewComment ? <Notice tone="danger" text={`Returned by the exam officer: ${quiz.reviewComment}`} /> : null}
+      </Card>
+
+      {draft ? (
+        <>
+          <Txt variant="title">Add questions</Txt>
+          {addWays.map((w) => (
+            <Card key={w.title} onPress={w.go}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+                <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={w.icon} size={20} color={c.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt weight="semibold">{w.title}</Txt>
+                  <Txt variant="small" tone="muted">
+                    {w.text}
+                  </Txt>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.muted} />
+              </View>
+            </Card>
+          ))}
+          <Button
+            title="Publish to students"
+            disabled={!questions.length}
+            loading={publish.isPending}
+            icon={<Ionicons name="send" size={16} color={c.white} />}
+            onPress={() =>
+              void confirm('Publish to students?', 'Students in the class can practise with it straight away, using the passcode. You can’t edit it once it’s live.', 'Publish', false).then(
+                (ok) => ok && void run(() => publish.mutateAsync(), 'Published to students'),
+              )
+            }
+          />
+        </>
+      ) : null}
+
+      {live ? (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            <Ionicons name={quiz.publishResults ? 'eye' : 'eye-off-outline'} size={22} color={quiz.publishResults ? c.success : c.muted} />
+            <View style={{ flex: 1 }}>
+              <Txt weight="semibold">{quiz.publishResults ? 'Results released' : 'Results hidden'}</Txt>
+              <Txt variant="small" tone="muted">
+                {quiz.publishResults ? 'Students see their score, answers and solutions, and can replay it for practice.' : 'Students see their score and the solutions once you release them.'}
+              </Txt>
+            </View>
+          </View>
+          <Button
+            title={quiz.publishResults ? 'Hide results' : 'Release results'}
+            variant={quiz.publishResults ? 'outline' : 'primary'}
+            loading={results.isPending}
+            onPress={() => void run(() => results.mutateAsync(!quiz.publishResults))}
+          />
+          <Button
+            title="Close quiz"
+            variant="ghost"
+            loading={close.isPending}
+            onPress={() => void confirm('Close this quiz?', 'Students who haven’t taken it can’t start it any more.', 'Close').then((ok) => ok && void run(() => close.mutateAsync()))}
+          />
+        </Card>
+      ) : null}
+
+      <Txt variant="title">Questions ({questions.length})</Txt>
+      {!questions.length ? <Txt tone="muted">No questions yet. Add some above.</Txt> : null}
+      {questions.map((x, i) => {
+        const opts = x.options.map((o) => o.text)
+        const right = x.options.find((o) => o.isCorrect)?.text
+        return (
+          <Card key={x.id}>
+            <QuestionView n={i + 1} text={x.text} options={opts} answer={right} explanation={x.explanation} />
+            {draft ? (
+              <Pressable
+                onPress={() =>
+                  void confirm('Remove this question?', x.text.slice(0, 120), 'Remove').then((ok) => ok && void run(() => remove.mutateAsync(x.id)))
+                }
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' }}
+                accessibilityRole="button"
+              >
+                <Ionicons name="trash-outline" size={16} color={c.danger} />
+                <Txt variant="small" tone="danger">
+                  Remove
+                </Txt>
+              </Pressable>
+            ) : null}
+          </Card>
+        )
+      })}
+
+      {draft ? (
+        <Button
+          title="Delete quiz"
+          variant="ghost"
+          loading={del.isPending}
+          onPress={() =>
+            void confirm('Delete this quiz?', 'This can’t be undone.', 'Delete').then(
+              (ok) =>
+                ok &&
+                void run(async () => {
+                  await del.mutateAsync()
+                  router.back()
+                }),
+            )
+          }
+        />
+      ) : null}
+    </Screen>
+  )
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <View>
+      <Txt variant="small" tone="muted">
+        {label}
+      </Txt>
+      <Txt weight="semibold">{value}</Txt>
+    </View>
+  )
+}

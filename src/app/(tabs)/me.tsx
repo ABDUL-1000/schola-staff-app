@@ -11,6 +11,7 @@ import { useSalaryAccount } from '@/features/pay/api'
 import { useProfile } from '@/features/profile/api'
 import { isBursar } from '@/features/fees/api'
 import { useTeaching } from '@/features/grading/api'
+import { useIsTertiary } from '@/features/tertiary/api'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
@@ -27,7 +28,10 @@ export default function MeScreen() {
   const payHint = acct?.pending ? 'New account waiting for school approval' : acct?.current ? `Salary to ${acct.current.bankName} ${acct.current.accountNumber}` : account.isSuccess ? 'Add your salary account' : 'Salary account and payslips'
   const needsAccount = account.isSuccess && !acct?.current && !acct?.pending
   const bursar = isBursar(p)
-  const formTeacher = useTeaching().formClasses.length > 0
+  const teaching = useTeaching()
+  const formTeacher = teaching.formClasses.length > 0
+  const tertiary = useIsTertiary()
+  const teachesClasses = teaching.subjects.length > 0 && !tertiary
 
   return (
     <Screen
@@ -67,6 +71,14 @@ export default function MeScreen() {
         <Item icon="card-outline" label="My ID card" hint="View, download or print" to="/id-card" />
         <Item icon="mail-outline" label="Appointment letter" hint="The letter the school sent you" to="/appointment-letter" />
       </Group>
+
+      {teachesClasses ? (
+        <Group title="Teaching">
+          <Item icon="game-controller-outline" label="Quizzes (CBT)" hint="Set quizzes students take in the Practice Arena" to="/quizzes" />
+          <Item icon="library-outline" label="Curriculum" hint="Scheme of work, week by week" to="/curriculum" />
+          <Item icon="school-outline" label="Past questions" hint="WAEC, NECO and JAMB questions with answers" to="/past-questions" />
+        </Group>
+      ) : null}
 
       <Group title="Work">
         {bursar || formTeacher ? (

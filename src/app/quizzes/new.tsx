@@ -1,0 +1,83 @@
+import { useMemo, useState } from 'react'
+import { Alert, View } from 'react-native'
+import { router, useLocalSearchParams } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { errorText } from '@/core/api'
+import { SelectField } from '@/core/picker'
+import { Button, Card, Empty, Field, Screen, Txt, useColors } from '@/core/ui'
+import { space } from '@/core/theme'
+import { useTeaching } from '@/features/grading/api'
+import { createQuiz, makePasscode, useQuizAction } from '@/features/teach/api'
+import { Chips } from '@/features/teach/ui'
+
+const MINUTES = [5, 10, 15, 20, 30, 45, 60]
+
+/** Create a quiz for one of the teacher's classes; questions are added next. */
+export default function NewQuizScreen() {
+  const c = useColors()
+  const params = useLocalSearchParams<{ topic?: string; subject?: string }>()
+  const teaching = useTeaching()
+  const pairs = teaching.subjects
+  const options = useMemo(() => pairs.map((p) => ({ value: `${p.classId}:${p.subjectId}`, label: `${p.subjectName} · ${p.className}` })), [pairs])
+  const preset = params.subject ? pairs.find((p) => p.subjectName.toLowerCase() === params.subject!.toLowerCase()) : undefined
+  const [pair, setPair] = useState(preset ? `${preset.classId}:${preset.subjectId}` : '')
+  const picked = pairs.find((p) => `${p.classId}:${p.subjectId}` === pair)
+  const [title, setTitle] = useState(params.topic ? `${params.topic} quiz` : '')
+  const [minutes, setMinutes] = useState(15)
+  const [passcode, setPasscode] = useState(makePasscode)
+  const [instructions, setInstructions] = useState('')
+  const create = useQuizAction(createQuiz)
+
+  const submit = async () => {
+    if (!picked) return Alert.alert('Choose the class', 'Pick the subject and class this quiz is for.')
+    const t = title.trim() || `${picked.subjectName} quiz`
+    if (passcode.trim().length < 2) return Alert.alert('Add a passcode', 'Students type it to start the quiz.')
+    try {
+      const r = await create.mutateAsync({
+        classId: picked.classId,
+        subjectId: picked.subjectId,
+        title: t,
+        passcode: passcode.trim(),
+        allocatedTime: minutes,
+        instructions: instructions.trim() || undefined,
+      })
+      router.replace({ pathname: '/quizzes/[id]', params: { id: r.exam.id, topic: params.topic ?? '' } })
+    } catch (e) {
+      Alert.alert("Couldn't create the quiz", errorText(e))
+    }
+  }
+
+  if (!teaching.isLoading && !pairs.length) {
+    return (
+      <Screen edges={['bottom']}>
+        <Empty icon={<Ionicons name="book-outline" size={36} color={c.muted} />} title="No subjects yet" text="You can set quizzes once the school assigns you a subject in a class." />
+      </Screen>
+    )
+  }
+
+  return (
+    <Screen edges={['bottom']}>
+      <Card>
+        <SelectField label="Subject and class" value={pair} options={options} onChange={setPair} placeholder="Choose" searchable={options.length > 8} />
+        <Field label="Title" value={title} onChangeText={setTitle} placeholder={picked ? `${picked.subjectName} quiz` : 'e.g. Fractions quiz'} maxLength={255} />
+      </Card>
+      <Card>
+        <Txt variant="small" weight="medium" tone="muted">
+          Time allowed (minutes)
+        </Txt>
+        <Chips options={MINUTES} value={minutes} onChange={setMinutes} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(2) }}>
+          <View style={{ flex: 1 }}>
+            <Field label="Passcode" value={passcode} onChangeText={(v) => setPasscode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
+          </View>
+          <Button title="New code" variant="outline" onPress={() => setPasscode(makePasscode())} />
+        </View>
+        <Txt variant="small" tone="muted">
+          Students type this to start. Give it to them in class when you’re ready.
+        </Txt>
+        <Field label="Instructions (optional)" value={instructions} onChangeText={setInstructions} placeholder="e.g. Answer all questions" multiline style={{ minHeight: 80, textAlignVertical: 'top', paddingTop: space(3) }} />
+      </Card>
+      <Button title="Create quiz and add questions" loading={create.isPending} onPress={() => void submit()} />
+    </Screen>
+  )
+}

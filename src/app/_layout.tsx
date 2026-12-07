@@ -93,6 +93,13 @@ function Navigator() {
           <Stack.Screen name="tertiary/advising" options={{ ...header, title: 'Course advising' }} />
           <Stack.Screen name="tertiary/registration/[id]" options={{ ...header, title: 'Registration' }} />
           <Stack.Screen name="tertiary/results" options={{ ...header, title: 'Results approval' }} />
+          <Stack.Screen name="quizzes/index" options={{ ...header, title: 'Quizzes' }} />
+          <Stack.Screen name="quizzes/new" options={{ ...header, title: 'New quiz' }} />
+          <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: 'Quiz' }} />
+          <Stack.Screen name="quizzes/[id]/write" options={{ ...header, title: 'Write a question' }} />
+          <Stack.Screen name="quizzes/[id]/ai" options={{ ...header, title: 'AI questions' }} />
+          <Stack.Screen name="past-questions" options={{ ...header, title: 'Past questions' }} />
+          <Stack.Screen name="curriculum" options={{ ...header, title: 'Curriculum' }} />
         </Stack.Protected>
       </Stack>
     </>

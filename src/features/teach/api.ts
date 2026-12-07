@@ -1,0 +1,269 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, get, post } from '@/core/api'
+
+/** Quizzes (CBT), the curriculum (scheme of work), AI questions and the past-question bank: same API as the web portal. */
+
+// ---------- quizzes ----------
+
+export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED'
+export interface QuizSummary {
+  id: string
+  title: string
+  type: 'TEST' | 'QUIZ' | 'FINAL' | null
+  status: ExamStatus
+  isVerified: boolean
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | string
+  reviewComment?: string | null
+  publishResults: boolean
+  passcode: string | null
+  allocatedTime: number | null
+  totalScore: string | number
+  createdAt: string
+  class: { name: string }
+  subject: { name: string }
+  _count: { questions: number }
+}
+export interface QuizOption {
+  id: string
+  text: string
+  isCorrect: boolean
+  orderIndex: number
+}
+export interface QuizQuestion {
+  id: string
+  text: string
+  explanation: string | null
+  questionType: string
+  allocatedScore: string | number
+  orderIndex: number
+  options: QuizOption[]
+}
+export interface QuizSection {
+  id: string
+  title: string
+  instructions: string | null
+  type: string
+  orderIndex: number
+  answerAll: boolean
+  maxQuestionsToAnswer: number | null
+  questions: QuizQuestion[]
+}
+export interface QuizDetail extends Omit<QuizSummary, 'class' | 'subject' | '_count'> {
+  classId: string
+  subjectId: string
+  instructions: string | null
+  sections: QuizSection[]
+}
+
+/** One question to add (same shape the AI and the web's "save questions" use). */
+export interface NewQuestion {
+  type: 'OBJECTIVE'
+  text: string
+  options: string[]
+  /** The exact text of the right option. */
+  answer: string
+  explanation?: string
+  marks: number
+}
+
+/** Where a quiz is in its life: draft → live → closed. Practice quizzes skip the exam officer. */
+export function quizState(q: Pick<QuizSummary, 'status' | 'isVerified' | 'reviewStatus'>) {
+  if (q.status === 'DRAFT') return q.reviewStatus === 'REJECTED' ? { label: 'Returned', tone: 'danger' as const } : { label: 'Draft', tone: 'muted' as const }
+  if (q.status === 'PUBLISHED') return q.isVerified ? { label: 'Live', tone: 'success' as const } : q.reviewStatus === 'REJECTED' ? { label: 'Returned', tone: 'danger' as const } : { label: 'Waiting approval', tone: 'warning' as const }
+  if (q.status === 'CLOSED') return { label: 'Closed', tone: 'muted' as const }
+  return { label: 'Archived', tone: 'muted' as const }
+}
+
+export const useMyQuizzes = () =>
+  useQuery({
+    queryKey: ['quizzes'],
+    queryFn: () => get<{ exams: QuizSummary[] }>('/staff/exam', { type: 'QUIZ', limit: 100 }),
+  })
+
+export const useQuiz = (id: string) =>
+  useQuery({
+    queryKey: ['quiz', id],
+    queryFn: async () => (await get<{ exam: QuizDetail }>(`/staff/exam/${id}`)).exam,
+    enabled: !!id,
+  })
+
+export function useQuizAction<B = void, R = unknown>(fn: (b: B) => Promise<R>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['quizzes'] })
+      void qc.invalidateQueries({ queryKey: ['quiz'] })
+    },
+  })
+}
+
+export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string }) =>
+  post<{ exam: { id: string } }>('/staff/exam/create', { ...b, type: 'QUIZ' })
+
+export const addQuestions = (examId: string, questions: NewQuestion[], sectionTitle?: string) =>
+  post<{ message: string }>('/staff/ai/save-questions', { target: 'exam', examId, questions, sectionTitle })
+
+export const updateQuiz = async (id: string, body: Record<string, unknown>) => (await api.patch(`/staff/exam/${id}`, body)).data
+export const publishQuiz = (id: string) => post(`/staff/exam/${id}/publish`)
+export const closeQuiz = (id: string) => post(`/staff/exam/${id}/close`)
+export const deleteQuiz = async (id: string) => (await api.delete(`/staff/exam/${id}`)).data
+export const setResults = async (id: string, publishResults: boolean) => (await api.patch(`/staff/exam/${id}/toggle-results`, { publishResults })).data
+
+/** The quiz without one question (sections left empty are dropped), in the shape PATCH /staff/exam/:id expects. */
+export function withoutQuestion(quiz: QuizDetail, questionId: string) {
+  return {
+    sections: quiz.sections
+      .map((s) => ({ ...s, questions: s.questions.filter((q) => q.id !== questionId) }))
+      .filter((s) => s.questions.length)
+      .map((s, si) => ({
+        id: s.id,
+        title: s.title,
+        instructions: s.instructions,
+        type: s.type,
+        orderIndex: si,
+        answerAll: s.answerAll,
+        maxQuestionsToAnswer: s.maxQuestionsToAnswer,
+        questions: s.questions.map((q, qi) => ({
+          id: q.id,
+          text: q.text,
+          explanation: q.explanation,
+          questionType: q.questionType,
+          allocatedScore: Number(q.allocatedScore),
+          orderIndex: qi,
+          options: q.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect, orderIndex: o.orderIndex })),
+        })),
+      })),
+  }
+}
+
+/** A short code students type to start; easy to read out (no 0/O or 1/I). */
+export function makePasscode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+}
+
+// ---------- curriculum ----------
+
+export interface SchemeWeek {
+  weekNumber: number
+  topic: string
+  subTopic?: string | null
+  learningObjectives: string[]
+  suggestedActivities: string[]
+}
+export interface Scheme {
+  id: string
+  classLevel: string
+  subject: string
+  term: number
+  source: 'STARTER' | 'IMPORTED' | 'AI_GENERATED' | 'SCHOOL'
+  isSchoolCopy: boolean
+  weeks: SchemeWeek[]
+}
+export const SCHEME_SOURCE: Record<Scheme['source'], { label: string; tone: 'primary' | 'success' | 'warning' }> = {
+  STARTER: { label: 'Starter scheme (NERDC)', tone: 'primary' },
+  IMPORTED: { label: 'Official scheme', tone: 'success' },
+  AI_GENERATED: { label: 'AI draft, check it', tone: 'warning' },
+  SCHOOL: { label: 'Your school’s copy', tone: 'success' },
+}
+
+export const useLevels = () =>
+  useQuery({ queryKey: ['curriculum', 'levels'], queryFn: () => get<{ classLevel: string }[]>('/staff/curriculum/levels'), staleTime: Infinity })
+export const useCurriculumSubjects = (classLevel: string) =>
+  useQuery({
+    queryKey: ['curriculum', 'subjects', classLevel],
+    queryFn: () => get<{ subject: string; termsWithScheme: number[] }[]>('/staff/curriculum/subjects', { classLevel }),
+    enabled: !!classLevel,
+    staleTime: 10 * 60_000,
+  })
+export const useScheme = (p: { classLevel: string; subject: string; term: number }) =>
+  useQuery({
+    queryKey: ['curriculum', 'scheme', p],
+    queryFn: () => get<Scheme | null>('/staff/curriculum/scheme', p),
+    enabled: !!p.classLevel && !!p.subject,
+  })
+export const generateScheme = (p: { classLevel: string; subject: string; term: number }) => post('/staff/curriculum/scheme/generate', p)
+
+/** "JSS 1 A", "SS2 Gold", "Basic 8", "Primary 4" → the curriculum class level. */
+export function classLevelOf(name?: string | null): string {
+  const s = String(name ?? '').toUpperCase()
+  let m = /\b(?:JSS?|JUNIOR)\s*-?\s*([1-3])\b/.exec(s)
+  if (m) return `JSS ${m[1]}`
+  m = /\b(?:SSS?|SENIOR)\s*-?\s*([1-3])\b/.exec(s)
+  if (m) return `SSS ${m[1]}`
+  m = /\b(?:PRIMARY|PRY|BASIC|GRADE)\s*-?\s*([1-9])\b/.exec(s)
+  if (m) return Number(m[1]) <= 6 ? `Primary ${m[1]}` : `JSS ${Number(m[1]) - 6}`
+  return ''
+}
+
+// ---------- AI questions ----------
+
+export interface GenQuestion {
+  type: 'OBJECTIVE' | 'THEORY'
+  text: string
+  options: string[]
+  answer: string
+  explanation?: string
+  marks: number
+}
+export const useAiStatus = () =>
+  useQuery({ queryKey: ['ai', 'status'], queryFn: () => get<{ configured: boolean; remainingToday: number }>('/staff/ai/status'), staleTime: 60_000 })
+export const generateQuestions = (b: { classLevel: string; subject: string; topic: string; difficulty: string; count: number; examStyle?: string; fresh?: boolean }) =>
+  post<{ data: { questions: GenQuestion[] }; cached: boolean; remainingToday: number | null; canGenerateMore: boolean }>('/staff/ai/questions', { ...b, questionType: 'objective' })
+
+// ---------- past questions ----------
+
+export interface PastQuestion {
+  id: string
+  examBody: string
+  examYear: number | null
+  subject: string
+  topic: string | null
+  questionText: string
+  options: Record<string, string>
+  correctAnswer: string | null
+  solution: string | null
+  imageUrl: string | null
+}
+export const EXAM_LABEL: Record<string, string> = { WAEC: 'WAEC', NECO: 'NECO', BECE: 'BECE', JAMB_UTME: 'JAMB', OTHER: 'Other' }
+
+export const usePastFacets = () =>
+  useQuery({
+    queryKey: ['past', 'facets'],
+    queryFn: () => get<{ total: number; subjects: { examBody: string; subject: string; count: number }[]; years: number[] }>('/staff/past-questions/facets'),
+    staleTime: 10 * 60_000,
+  })
+export const usePastQuestions = (p: { examBody: string; subject: string; topic: string; q: string; year: string; page: number }) =>
+  useQuery({
+    queryKey: ['past', 'search', p],
+    queryFn: () =>
+      get<{ questions: PastQuestion[]; pagination: { totalDocs: number; totalPages: number; hasNextPage: boolean } }>('/staff/past-questions', {
+        examBody: p.examBody || undefined,
+        subject: p.subject || undefined,
+        topic: p.topic || undefined,
+        q: p.q || undefined,
+        yearFrom: p.year || undefined,
+        yearTo: p.year || undefined,
+        page: p.page,
+        limit: 20,
+      }),
+    enabled: !!p.subject,
+  })
+
+/** A bank question as a quiz question. */
+export function fromPast(q: PastQuestion): NewQuestion | null {
+  const keys = Object.keys(q.options).sort()
+  const options = keys.map((k) => q.options[k]).filter(Boolean)
+  const answer = q.correctAnswer ? q.options[q.correctAnswer] : ''
+  if (options.length < 2 || !answer) return null
+  return { type: 'OBJECTIVE', text: q.questionText, options, answer, explanation: q.solution ?? undefined, marks: 1 }
+}
+
+export const usePastTopics = (examBody: string, subject: string) =>
+  useQuery({
+    queryKey: ['past', 'topics', examBody, subject],
+    queryFn: () => get<{ topics: { topic: string; count: number }[] }>('/staff/past-questions/topics', { examBody: examBody || undefined, subject }),
+    enabled: !!subject,
+    staleTime: 10 * 60_000,
+  })

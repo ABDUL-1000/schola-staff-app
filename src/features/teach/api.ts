@@ -267,3 +267,54 @@ export const usePastTopics = (examBody: string, subject: string) =>
     enabled: !!subject,
     staleTime: 10 * 60_000,
   })
+
+// ---------- quiz results ----------
+
+export interface QuizResults {
+  exam: { id: string; title: string; type: string | null; status: ExamStatus; className: string; subject: string; outOf: number; passMark: number | null; resultsReleased: boolean }
+  stats: { classSize: number; taken: number; average: number | null; averagePercent: number | null; highest: number | null; lowest: number | null; passed: number | null; needsMarking: number }
+  taken: {
+    attemptId: string
+    studentId: string
+    name: string
+    regNumber: string | null
+    score: number | null
+    percent: number | null
+    needsMarking: boolean
+    passed: boolean | null
+    submittedAt: string | null
+    durationSec: number | null
+  }[]
+  notTaken: { studentId: string; name: string; regNumber: string | null }[]
+}
+
+export interface QuizAttemptReview {
+  student: { name: string; regNumber: string | null }
+  exam: { title: string; outOf: number }
+  score: number | null
+  percent: number | null
+  needsMarking: boolean
+  submittedAt: string | null
+  correct: number
+  questions: {
+    number: number
+    id: string
+    text: string
+    explanation: string | null
+    marks: number
+    objective: boolean
+    options: { key: string; text: string; isCorrect: boolean; picked: boolean }[]
+    answerText: string | null
+    answered: boolean
+    correct: boolean | null
+    score: number | null
+  }[]
+}
+
+/** Every student in the class: score, or not taken yet. */
+export const useQuizResults = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['quiz', id, 'results'], queryFn: () => get<QuizResults>(`/staff/exam/${id}/results`), enabled: !!id && enabled })
+
+/** One student's answers, marked. */
+export const useQuizAttempt = (id: string, attemptId: string) =>
+  useQuery({ queryKey: ['quiz', id, 'attempt', attemptId], queryFn: () => get<QuizAttemptReview>(`/staff/exam/${id}/results/${attemptId}`), enabled: !!id && !!attemptId })

@@ -5,7 +5,7 @@ import { errorText } from '@/core/api'
 import { confirm } from '@/core/confirm'
 import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
-import { closeQuiz, deleteQuiz, publishQuiz, quizState, setResults, updateQuiz, useMyQuizzes, useQuiz, useQuizAction, withoutQuestion } from '@/features/teach/api'
+import { closeQuiz, deleteQuiz, publishQuiz, quizState, setResults, updateQuiz, useMyQuizzes, useQuiz, useQuizAction, useQuizResults, withoutQuestion } from '@/features/teach/api'
 import { QuestionView } from '@/features/teach/ui'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
@@ -21,6 +21,7 @@ export default function QuizScreen() {
   const results = useQuizAction((on: boolean) => setResults(id, on))
   const close = useQuizAction(() => closeQuiz(id))
   const del = useQuizAction(() => deleteQuiz(id))
+  const scores = useQuizResults(id, !!q.data && q.data.status !== 'DRAFT')
 
   if (q.isLoading) return <Loading />
   if (q.isError || !q.data)
@@ -119,6 +120,25 @@ export default function QuizScreen() {
             }
           />
         </>
+      ) : null}
+
+      {!draft ? (
+        <Card onPress={() => router.push({ pathname: '/quizzes/[id]/results', params: { id } })}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="podium-outline" size={20} color={c.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt weight="semibold">Students’ scores</Txt>
+              <Txt variant="small" tone="muted">
+                {scores.data
+                  ? `${scores.data.stats.taken} of ${scores.data.stats.classSize} taken${scores.data.stats.averagePercent != null ? ` · average ${scores.data.stats.averagePercent}%` : ''}`
+                  : 'See who took it and how they did'}
+              </Txt>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.muted} />
+          </View>
+        </Card>
       ) : null}
 
       {live ? (

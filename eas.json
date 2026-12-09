@@ -7,16 +7,27 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1"
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1"
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.schola.com.ng/api/v1"
+      },
+      "channel": "production"
     }
   },
   "submit": {

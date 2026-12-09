@@ -93,6 +93,14 @@
         "projectId": "06af90d7-6ed9-492d-b1ca-9d624157e563"
       }
     },
-    "owner": "abdul-1000"
+    "owner": "abdul-1000",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/06af90d7-6ed9-492d-b1ca-9d624157e563",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

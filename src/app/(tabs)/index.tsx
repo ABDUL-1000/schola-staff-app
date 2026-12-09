@@ -1,9 +1,9 @@
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
-import { errorText, get, post } from '@/core/api'
+import { api, errorText, get, post } from '@/core/api'
 import { useAuth } from '@/core/auth'
 import { useUnreadCount } from '@/core/notifications'
 import { useOfflineQueue } from '@/core/offline-queue'
@@ -11,11 +11,12 @@ import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
 import { useIsTertiary, useMyCourses } from '@/features/tertiary/api'
-import { LocationProblem, getClockInPosition, openLocationSettings } from '@/features/clock-in'
+import { ClockInStopped, LocationProblem, confirmItsYou, getClockInPosition, openLocationSettings, takeClockInSelfie } from '@/features/clock-in'
 import type { ClockInRule } from '@/features/clock-in'
 import { ClockMomentSheet, worked } from '@/features/clock-moment'
 import type { ClockMoment } from '@/features/clock-moment'
 import { confirm } from '@/core/confirm'
+import { Logo, MyAvatar } from '@/features/menu'
 
 interface Today {
   hasCheckedIn: boolean
@@ -24,7 +25,14 @@ interface Today {
   policy: { workdayStartTime: string; workdayClosingTime: string }
   /** Missing on older servers: then there's no location rule. */
   clockIn?: ClockInRule
+  /** Is this phone approved for clocking in (missing on older servers). */
+  device?: { status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'REVOKED' | 'NEW' | 'UNREGISTERED' | 'MISSING'; label: string | null }
+  selfieRequired?: boolean
 }
+type ClockRecord = { checkinTime: string | null; checkoutTime: string | null; lateMinutes: number }
+
+/** The server's reason code on a refused clock-in, e.g. DEVICE_PENDING. */
+const refusalCode = (e: unknown) => (e as { data?: { data?: { code?: string } } } | null)?.data?.data?.code
 interface Period {
   id: string
   label: string
@@ -79,15 +87,38 @@ export default function TodayScreen() {
   const [moment, setMoment] = useState<ClockMoment | null>(null)
   const check = useMutation({
     mutationFn: async (kind: 'check-in' | 'check-out') => {
+      // Only the phone's owner: fingerprint/face or the phone's PIN (skipped if the phone has no lock).
+      await confirmItsYou()
+      const selfie = kind === 'check-in' && today.data?.selfieRequired ? await takeClockInSelfie() : undefined
       // Clocking in and out must happen at school when the school has set its location.
       const where = today.data?.clockIn?.locationRequired ? await getClockInPosition() : undefined
-      return post<{ checkinTime: string | null; checkoutTime: string | null; lateMinutes: number }>(`/staff/attendance/${kind}`, where)
+      if (!selfie) return post<ClockRecord>(`/staff/attendance/${kind}`, where)
+      const form = new FormData()
+      for (const [k, v] of Object.entries(where ?? {})) if (v !== null && v !== undefined) form.append(k, String(v))
+      // React Native's FormData takes { uri, name, type } for a file.
+      form.append('selfie', selfie as unknown as Blob)
+      const r = await api.post(`/staff/attendance/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })
+      return r.data.data as ClockRecord
+    },
+    onError: (e) => {
+      if (String(refusalCode(e) ?? '').startsWith('DEVICE_')) void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
     },
     onSuccess: (rec, kind) => {
       setMoment({ kind: kind === 'check-in' ? 'in' : 'out', firstName: first, checkinTime: rec.checkinTime, checkoutTime: rec.checkoutTime, lateMinutes: rec.lateMinutes })
       void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
     },
   })
+
+  // A new phone needs the school's OK before it can clock in.
+  const askApproval = useMutation({
+    mutationFn: () => post<{ status: string; message: string }>('/staff/attendance/device-request'),
+    onSuccess: () => {
+      check.reset()
+      void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
+    },
+  })
+  const deviceState = today.data?.device?.status
+  const phoneBlocked = deviceState === 'PENDING' || deviceState === 'REJECTED' || deviceState === 'REVOKED' || deviceState === 'UNREGISTERED'
 
   /** Clocking out can't be undone today, so check first if it's before closing time. */
   const clockOut = async () => {
@@ -116,6 +147,13 @@ export default function TodayScreen() {
         if (tertiary) void courses.refetch()
       }}
     >
+      {/* Brand on the left; your photo opens My account (profile, settings, sign out). */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(1) }}>
+        <Logo height={26} />
+        <Pressable onPress={() => router.push('/me')} accessibilityRole="button" accessibilityLabel="My account" hitSlop={8} style={({ pressed }) => [{ borderRadius: radius.pill, borderWidth: 2, borderColor: c.primarySoft, padding: 2 }, pressed && { opacity: 0.7 }]}>
+          <MyAvatar size={38} />
+        </Pressable>
+      </View>
       <Txt variant="display">
         {greeting}
         {first ? `, ${first}` : ''}
@@ -143,7 +181,25 @@ export default function TodayScreen() {
                 ? `In at ${time(today.data.record?.checkinTime ?? null)}${today.data.hasCheckedOut ? `, out at ${time(today.data.record?.checkoutTime ?? null)} · ${worked(today.data.record?.checkinTime ?? null, today.data.record?.checkoutTime ?? null)} worked. See you tomorrow!` : ''}`
                 : `School opens at ${today.data.policy.workdayStartTime}`}
             </Txt>
-            {!today.data.hasCheckedOut && (
+            {!today.data.hasCheckedOut && phoneBlocked ? (
+              deviceState === 'PENDING' ? (
+                <Notice tone="primary" text={`Waiting for your school to approve this phone${today.data.device?.label ? ` (${today.data.device.label})` : ''}. You can clock in once they do.`} />
+              ) : (
+                <>
+                  <Notice
+                    tone="warning"
+                    text={
+                      deviceState === 'REJECTED'
+                        ? 'Your school declined this phone for clocking in. Use your usual phone, or ask again.'
+                        : "This isn't your registered clock-in phone. If it's your new phone, ask your school to approve it."
+                    }
+                  />
+                  <Button title="Ask school to approve this phone" variant="outline" loading={askApproval.isPending} onPress={() => askApproval.mutate()} />
+                  {askApproval.error ? <Notice tone="danger" text={errorText(askApproval.error)} /> : null}
+                </>
+              )
+            ) : null}
+            {!today.data.hasCheckedOut && !phoneBlocked && (
               <Button
                 title={today.data.hasCheckedIn ? 'Check out' : 'Check in'}
                 variant={today.data.hasCheckedIn ? 'outline' : 'primary'}
@@ -159,11 +215,21 @@ export default function TodayScreen() {
                 </Txt>
               </View>
             ) : null}
-            {check.error ? (
+            {check.error && !phoneBlocked ? (
               <>
-                <Notice tone="danger" text={check.error instanceof LocationProblem ? check.error.message : errorText(check.error)} />
-                {check.error instanceof LocationProblem && check.error.openSettings ? <Button title="Open settings" variant="outline" onPress={openLocationSettings} /> : null}
+                <Notice tone="danger" text={errorText(check.error)} />
+                {(check.error instanceof LocationProblem || check.error instanceof ClockInStopped) && check.error.openSettings ? (
+                  <Button title="Open settings" variant="outline" onPress={openLocationSettings} />
+                ) : null}
               </>
+            ) : null}
+            {!today.data.hasCheckedIn && today.data.selfieRequired && !phoneBlocked ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
+                <Ionicons name="camera-outline" size={16} color={c.muted} />
+                <Txt variant="small" tone="muted" style={{ flex: 1 }}>
+                  Your school asks for a quick selfie when you clock in.
+                </Txt>
+              </View>
             ) : null}
           </>
         ) : (

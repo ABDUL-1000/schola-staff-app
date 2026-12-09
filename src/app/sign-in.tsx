@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, View } from 'react-native'
 import { useAuth } from '@/core/auth'
 import { errorText } from '@/core/api'
 import { Button, Card, Field, Notice, PasswordField, Screen, Txt } from '@/core/ui'
 import { space } from '@/core/theme'
 import { portal } from '@/portal'
+import { Logo } from '@/features/menu'
 
 export default function SignIn() {
   const { signIn } = useAuth()
@@ -34,8 +35,10 @@ export default function SignIn() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']}>
         <View style={{ alignItems: 'center', gap: space(2), marginTop: space(16), marginBottom: space(6) }}>
-          <Image source={require('../../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 16 }} />
-          <Txt variant="display">Schola {portal.name}</Txt>
+          <Logo height={52} />
+          <Txt variant="title" style={{ marginTop: space(2) }}>
+            {portal.name} portal
+          </Txt>
           <Txt tone="muted">Sign in with your school email</Txt>
         </View>
         <Card style={{ gap: space(4) }}>

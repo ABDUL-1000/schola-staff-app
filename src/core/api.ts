@@ -2,6 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { API_URL } from './config'
 import { getSession, saveSession, tokenExpiry } from './session'
 import { portal } from '@/portal'
+import { deviceHeaders } from './device'
 
 /**
  * The API client (same rules as the web portals):
@@ -79,6 +80,10 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     if (!token) await endSession()
   }
   if (token) config.headers.Authorization = `Bearer ${token}`
+  // Clock-in only accepts approved phones.
+  if (/\/attendance\/(check-in|check-out|today|device-request)/.test(String(config.url ?? ''))) {
+    for (const [k, v] of Object.entries(await deviceHeaders())) config.headers.set(k, v)
+  }
   return config
 })
 

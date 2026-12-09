@@ -39,7 +39,7 @@ export default function TabsLayout() {
           tabBarIcon: tabIcon('notifications-outline'),
         }}
       />
-      <Tabs.Screen name="me" options={{ title: 'Me', tabBarIcon: tabIcon('person-circle-outline') }} />
+      <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('grid-outline') }} />
     </Tabs>
   )
 }

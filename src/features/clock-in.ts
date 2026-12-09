@@ -1,4 +1,6 @@
 import * as Location from 'expo-location'
+import * as LocalAuthentication from 'expo-local-authentication'
+import * as ImagePicker from 'expo-image-picker'
 import { Linking } from 'react-native'
 
 /** Where the phone is, to prove you're at school when you clock in or out. */
@@ -48,4 +50,43 @@ export async function getClockInPosition(): Promise<ClockInPosition> {
   } catch {
     throw new LocationProblem("Couldn't find where you are. Step outside or near a window and try again.")
   }
+}
+
+/** A step of clocking in the staff member stopped or couldn't do (message to show). */
+export class ClockInStopped extends Error {
+  constructor(
+    message: string,
+    readonly openSettings = false,
+  ) {
+    super(message)
+  }
+}
+
+/**
+ * Fingerprint, face or the phone's PIN/pattern, so only the phone's owner can
+ * clock in. Phones with no lock at all skip this.
+ */
+export async function confirmItsYou() {
+  try {
+    const level = await LocalAuthentication.getEnrolledLevelAsync()
+    if (level === LocalAuthentication.SecurityLevel.NONE) return
+  } catch {
+    return
+  }
+  const r = await LocalAuthentication.authenticateAsync({ promptMessage: "Confirm it's you to clock in", cancelLabel: 'Cancel', disableDeviceFallback: false })
+  if (!r.success) {
+    if (r.error === 'not_enrolled' || r.error === 'passcode_not_set' || r.error === 'not_available') return
+    throw new ClockInStopped(r.error === 'lockout' ? 'Too many tries. Unlock your phone, then try again.' : 'Clock-in cancelled.')
+  }
+}
+
+/** A quick front-camera selfie (when the school asks for one). */
+export async function takeClockInSelfie() {
+  let perm = await ImagePicker.getCameraPermissionsAsync()
+  if (!perm.granted && perm.canAskAgain) perm = await ImagePicker.requestCameraPermissionsAsync()
+  if (!perm.granted) throw new ClockInStopped('Your school asks for a selfie when you clock in. Allow the camera for Schola Staff in Settings.', !perm.canAskAgain)
+  const shot = await ImagePicker.launchCameraAsync({ cameraType: ImagePicker.CameraType.front, mediaTypes: ['images'], quality: 0.5, allowsEditing: false, exif: false })
+  const photo = shot.canceled ? undefined : shot.assets[0]
+  if (!photo) throw new ClockInStopped('Take a selfie to clock in.')
+  return { uri: photo.uri, type: photo.mimeType || 'image/jpeg', name: photo.fileName || 'selfie.jpg' }
 }

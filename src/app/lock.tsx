@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { Logo } from '@/features/menu'
 import { useAuth } from '@/core/auth'
 import { Button, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
@@ -15,8 +16,9 @@ export default function Lock() {
   return (
     <Screen scroll={false} edges={['top', 'bottom']}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space(3) }}>
-        <Ionicons name="lock-closed" size={48} color={c.primary} />
-        <Txt variant="title">Schola is locked</Txt>
+        <Logo height={40} />
+        <Ionicons name="lock-closed" size={32} color={c.primary} style={{ marginTop: space(6) }} />
+        <Txt variant="title">Locked</Txt>
         <Txt tone="muted">{session?.user.name}</Txt>
         <Button title="Unlock" onPress={() => void unlock()} style={{ alignSelf: 'stretch', marginTop: space(4) }} />
         <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />

@@ -226,7 +226,7 @@ export interface PastQuestion {
   solution: string | null
   imageUrl: string | null
 }
-export const EXAM_LABEL: Record<string, string> = { WAEC: 'WAEC', NECO: 'NECO', BECE: 'BECE', JAMB_UTME: 'JAMB', OTHER: 'Other' }
+export const EXAM_LABEL: Record<string, string> = { WAEC: 'WAEC', NECO: 'NECO', BECE: 'BECE', JAMB_UTME: 'JAMB', POST_UTME: 'Post-UTME', OTHER: 'Other' }
 
 export const usePastFacets = () =>
   useQuery({

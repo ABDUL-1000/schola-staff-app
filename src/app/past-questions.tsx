@@ -11,7 +11,7 @@ import type { PastQuestion } from '@/features/teach/api'
 import { Chips, QuestionView } from '@/features/teach/ui'
 
 /**
- * WAEC / NECO / BECE / JAMB past questions with answers and solutions.
+ * WAEC / NECO / BECE / JAMB / Post-UTME past questions with answers and solutions.
  * Opened from a quiz (?examId=), questions can be ticked and added to it.
  */
 export default function PastQuestionsScreen() {

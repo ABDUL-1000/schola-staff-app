@@ -4,7 +4,10 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } fr
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
-import { api, errorText, get } from '@/core/api'
+import { api, errorText } from '@/core/api'
+import type { APIError } from '@/core/api'
+import { getCached } from '@/core/offline-cache'
+import { enqueue, useOfflineQueue } from '@/core/offline-queue'
 import { useAuth } from '@/core/auth'
 import { shortDate } from '@/core/date-field'
 import { Badge, Button, Card, Loading, Notice, Txt, useColors } from '@/core/ui'
@@ -26,7 +29,8 @@ export default function ScoreSheetScreen() {
   const path = sheetPath(termId, classId, subjectId)
   const sheet = useQuery({
     queryKey: ['gradebook', termId, classId, subjectId],
-    queryFn: () => get<Gradebook>(path),
+    // Offline: the last copy on this phone.
+    queryFn: () => getCached<Gradebook>(path),
     // Never reload under the teacher's typing.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -36,9 +40,22 @@ export default function ScoreSheetScreen() {
   const saved = useMemo(() => savedScores(gb), [gb])
   const draft = useScoreDraft({ staffId: session?.user.id, termId, classId, subjectId, saved, savedAt: gb?.lastSavedAt })
 
+  // Scores saved offline and still waiting to be sent: show those, not the older saved ones.
+  const queueKey = `scores:${termId}:${classId}:${subjectId}`
+  const waiting = useOfflineQueue().pending.find((p) => p.key === queueKey)
+  const queued = useMemo(() => {
+    if (!waiting || !saved) return null
+    const next: Scores = { ...saved }
+    for (const u of waiting.body as ({ studentId: string } & ScoreRow)[]) {
+      const { studentId, ...row } = u
+      next[studentId] = { ...EMPTY, ...row }
+    }
+    return next
+  }, [waiting, saved])
+
   // What's on screen: the teacher's edits on top of the saved scores.
   const [edits, setEdits] = useState<Scores | null>(null)
-  const scores: Scores = edits ?? saved ?? {}
+  const scores: Scores = edits ?? queued ?? saved ?? {}
   const [rowError, setRowError] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -115,7 +132,15 @@ export default function ScoreSheetScreen() {
       setEdits(null)
       Alert.alert('Scores saved', 'Totals, grades and positions are updated.')
     } catch (e) {
-      Alert.alert("Couldn't save the scores", errorText(e))
+      if ((e as APIError).statusCode !== 0) {
+        Alert.alert("Couldn't save the scores", errorText(e))
+        return
+      }
+      // No internet: keep them on this phone and send them when the connection is back.
+      await enqueue({ key: queueKey, label: `${title ?? 'Scores'} (${gb.students.length} students)`, method: 'post', url: path, body: updates })
+      draft.clearAfterSave()
+      setEdits(null)
+      Alert.alert('Saved on this phone', "You're offline. The scores will be sent to the school when you're back online.")
     } finally {
       setSaving(false)
     }
@@ -264,6 +289,7 @@ export default function ScoreSheetScreen() {
 
       {!locked && gb.students.length > 0 ? (
         <View style={{ padding: space(3), paddingBottom: space(6), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
+          {waiting && !edits ? <Notice tone="primary" text="Saved on this phone. They'll be sent to the school when you're back online." /> : null}
           {draft.status !== 'idle' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
               <Ionicons name={draft.status === 'local' ? 'cloud-offline-outline' : 'cloud-done-outline'} size={14} color={c.muted} />

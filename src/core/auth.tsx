@@ -7,6 +7,7 @@ import { loadSession, onSessionChange, saveSession } from './session'
 import type { Session } from './session'
 import { registerForPush, unregisterPush } from './push'
 import { portal } from '@/portal'
+import { clearOfflineCache } from './offline-cache'
 
 /**
  * Who is signed in, and the biometric lock.
@@ -93,6 +94,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await unregisterPush()
     if (portal.logoutPath) await api.post(portal.logoutPath).catch(() => undefined)
     await saveSession(null)
+    // Saved copies for offline use belong to this person.
+    await clearOfflineCache()
     setStatus('signedOut')
   }, [])
 

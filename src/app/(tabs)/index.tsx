@@ -1,9 +1,12 @@
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import NetInfo from '@react-native-community/netinfo'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { api, errorText, get, post } from '@/core/api'
+import type { APIError } from '@/core/api'
 import { useAuth } from '@/core/auth'
 import { useUnreadCount } from '@/core/notifications'
 import { useOfflineQueue } from '@/core/offline-queue'
@@ -17,6 +20,7 @@ import { ClockMomentSheet, worked } from '@/features/clock-moment'
 import type { ClockMoment } from '@/features/clock-moment'
 import { confirm } from '@/core/confirm'
 import { Logo, MyAvatar } from '@/features/menu'
+import { dismissOfflineClock, isOffline, offlineClockProblem, recordOfflineClock, saveAnchor, useOfflineClocks } from '@/features/offline-clock'
 
 interface Today {
   hasCheckedIn: boolean
@@ -28,6 +32,10 @@ interface Today {
   /** Is this phone approved for clocking in (missing on older servers). */
   device?: { status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'REVOKED' | 'NEW' | 'UNREGISTERED' | 'MISSING'; label: string | null }
   selfieRequired?: boolean
+  /** Signed server time for clocking in offline (missing on older servers). */
+  clockAnchor?: { t: string; sig: string }
+  /** Shown from the phone's last copy: no internet. */
+  offline?: boolean
 }
 type ClockRecord = { checkinTime: string | null; checkoutTime: string | null; lateMinutes: number }
 
@@ -47,6 +55,24 @@ interface Timetable {
 
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+const dayOf = (d: Date | number) => new Date(d).toDateString()
+const TODAY_CACHE = 'schola.attendanceToday'
+
+/** Today's clock-in status; offline, the phone's last copy (only counts if it's from today). */
+async function loadToday(): Promise<Today> {
+  try {
+    const t = await get<Today>('/staff/attendance/today')
+    await AsyncStorage.setItem(TODAY_CACHE, JSON.stringify({ day: dayOf(Date.now()), data: { ...t, clockAnchor: undefined } })).catch(() => undefined)
+    return t
+  } catch (e) {
+    if ((e as APIError).statusCode !== 0) throw e
+    const raw = await AsyncStorage.getItem(TODAY_CACHE).catch(() => null)
+    if (!raw) throw e
+    const { day, data } = JSON.parse(raw) as { day: string; data: Today }
+    // Yesterday's copy: keep the school's rules, not the clock-in.
+    return day === dayOf(Date.now()) ? { ...data, offline: true } : { ...data, hasCheckedIn: false, hasCheckedOut: false, record: null, offline: true }
+  }
+}
 
 export default function TodayScreen() {
   const { session } = useAuth()
@@ -54,7 +80,23 @@ export default function TodayScreen() {
   const qc = useQueryClient()
   const unread = useUnreadCount().data ?? 0
   const queue = useOfflineQueue()
-  const today = useQuery({ queryKey: ['attendance', 'today'], queryFn: () => get<Today>('/staff/attendance/today') })
+  const today = useQuery({ queryKey: ['attendance', 'today'], queryFn: loadToday })
+  const staffId = session?.user.id ?? ''
+  // Keep the newest signed time, so clocking in offline uses the real time.
+  const anchor = today.data?.clockAnchor
+  useEffect(() => {
+    if (staffId && anchor) void saveAnchor(staffId, anchor)
+  }, [staffId, anchor])
+  const refreshToday = useCallback(() => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }), [qc])
+  const offlineClocks = useOfflineClocks(refreshToday).items.filter((i) => i.staffId === staffId)
+  const waitingToday = offlineClocks.filter((i) => !i.error && dayOf(i.at) === new Date().toDateString())
+  const waitingIn = waitingToday.find((i) => i.kind === 'check-in')
+  const waitingOut = waitingToday.find((i) => i.kind === 'check-out')
+  const refusedClocks = offlineClocks.filter((i) => i.error)
+  const checkedIn = !!today.data?.hasCheckedIn || !!waitingIn
+  const checkedOut = !!today.data?.hasCheckedOut || !!waitingOut
+  const inTime = today.data?.record?.checkinTime ?? (waitingIn ? new Date(waitingIn.at).toISOString() : null)
+  const outTime = today.data?.record?.checkoutTime ?? (waitingOut ? new Date(waitingOut.at).toISOString() : null)
   const timetable = useQuery({ queryKey: ['timetable'], queryFn: () => get<Timetable>('/staff/timetable') })
   const teaching = useTeaching()
   // Every class you teach a subject in or are form teacher of, counted once.
@@ -92,20 +134,34 @@ export default function TodayScreen() {
       const selfie = kind === 'check-in' && today.data?.selfieRequired ? await takeClockInSelfie() : undefined
       // Clocking in and out must happen at school when the school has set its location.
       const where = today.data?.clockIn?.locationRequired ? await getClockInPosition() : undefined
-      if (!selfie) return post<ClockRecord>(`/staff/attendance/${kind}`, where)
-      const form = new FormData()
-      for (const [k, v] of Object.entries(where ?? {})) if (v !== null && v !== undefined) form.append(k, String(v))
-      // React Native's FormData takes { uri, name, type } for a file.
-      form.append('selfie', selfie as unknown as Blob)
-      const r = await api.post(`/staff/attendance/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })
-      return r.data.data as ClockRecord
+      // No internet: save it on the phone at the real time, and send it later.
+      const offline = async (): Promise<ClockRecord & { offline?: boolean }> => {
+        const problem = await offlineClockProblem(staffId)
+        if (problem) throw new ClockInStopped(problem)
+        const item = await recordOfflineClock(staffId, kind, where, selfie)
+        const at = new Date(item.at).toISOString()
+        return kind === 'check-in' ? { checkinTime: at, checkoutTime: null, lateMinutes: 0, offline: true } : { checkinTime: inTime, checkoutTime: at, lateMinutes: 0, offline: true }
+      }
+      if (today.data?.offline || (await NetInfo.fetch()).isConnected === false) return offline()
+      try {
+        if (!selfie) return await post<ClockRecord>(`/staff/attendance/${kind}`, where)
+        const form = new FormData()
+        for (const [k, v] of Object.entries(where ?? {})) if (v !== null && v !== undefined) form.append(k, String(v))
+        // React Native's FormData takes { uri, name, type } for a file.
+        form.append('selfie', selfie as unknown as Blob)
+        const r = await api.post(`/staff/attendance/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })
+        return r.data.data as ClockRecord
+      } catch (e) {
+        if (isOffline(e)) return offline()
+        throw e
+      }
     },
     onError: (e) => {
       if (String(refusalCode(e) ?? '').startsWith('DEVICE_')) void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
     },
     onSuccess: (rec, kind) => {
       setMoment({ kind: kind === 'check-in' ? 'in' : 'out', firstName: first, checkinTime: rec.checkinTime, checkoutTime: rec.checkoutTime, lateMinutes: rec.lateMinutes })
-      void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
+      if (!('offline' in rec)) void qc.invalidateQueries({ queryKey: ['attendance', 'today'] })
     },
   })
 
@@ -160,28 +216,36 @@ export default function TodayScreen() {
       </Txt>
       <Txt tone="muted">{new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</Txt>
 
-      {queue.pending.length > 0 && <Notice text={`${queue.pending.length} register${queue.pending.length === 1 ? '' : 's'} waiting to sync. They'll be sent when you're back online.`} />}
-      {queue.failed.length > 0 && <Notice tone="danger" text={`${queue.failed.length} register${queue.failed.length === 1 ? '' : 's'} couldn't be saved. Open Attendance to see why.`} />}
+      {queue.pending.length > 0 && <Notice text={`${queue.pending.length} save${queue.pending.length === 1 ? '' : 's'} (registers or scores) waiting to sync. They'll be sent when you're back online.`} />}
+      {queue.failed.length > 0 && <Notice tone="danger" text={`${queue.failed.length} offline save${queue.failed.length === 1 ? '' : 's'} couldn't be sent. Open Attendance to see why.`} />}
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">My attendance</Txt>
-          {today.data?.hasCheckedOut ? (
+          {checkedOut ? (
             <Badge tone="primary" label="Day complete" />
           ) : today.data?.record?.lateMinutes ? (
             <Badge tone="warning" label={`${today.data.record.lateMinutes} min late`} />
-          ) : today.data?.hasCheckedIn ? (
+          ) : checkedIn ? (
             <Badge tone="success" label="Checked in" />
           ) : null}
         </View>
         {today.data ? (
           <>
             <Txt tone="muted">
-              {today.data.hasCheckedIn
-                ? `In at ${time(today.data.record?.checkinTime ?? null)}${today.data.hasCheckedOut ? `, out at ${time(today.data.record?.checkoutTime ?? null)} · ${worked(today.data.record?.checkinTime ?? null, today.data.record?.checkoutTime ?? null)} worked. See you tomorrow!` : ''}`
+              {checkedIn
+                ? `In at ${time(inTime)}${checkedOut ? `, out at ${time(outTime)} · ${worked(inTime, outTime)} worked. See you tomorrow!` : ''}`
                 : `School opens at ${today.data.policy.workdayStartTime}`}
             </Txt>
-            {!today.data.hasCheckedOut && phoneBlocked ? (
+            {today.data.offline ? <Notice text="You're offline. You can still clock in and out: the real time is saved on this phone and sent when you're back online." /> : null}
+            {waitingToday.length ? <Notice tone="primary" text={`Clocked ${waitingOut ? 'out' : 'in'} offline. It will be sent when you're back online.`} /> : null}
+            {refusedClocks.map((r) => (
+              <View key={r.id} style={{ gap: space(1) }}>
+                <Notice tone="danger" text={`Your offline clock-${r.kind === 'check-in' ? 'in' : 'out'} at ${new Date(r.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} wasn't accepted: ${r.error}`} />
+                <Button title="Dismiss" variant="outline" onPress={() => void dismissOfflineClock(r.id)} />
+              </View>
+            ))}
+            {!checkedOut && !today.data.offline && phoneBlocked ? (
               deviceState === 'PENDING' ? (
                 <Notice tone="primary" text={`Waiting for your school to approve this phone${today.data.device?.label ? ` (${today.data.device.label})` : ''}. You can clock in once they do.`} />
               ) : (
@@ -199,19 +263,19 @@ export default function TodayScreen() {
                 </>
               )
             ) : null}
-            {!today.data.hasCheckedOut && !phoneBlocked && (
+            {!checkedOut && (today.data.offline || !phoneBlocked) && (
               <Button
-                title={today.data.hasCheckedIn ? 'Check out' : 'Check in'}
-                variant={today.data.hasCheckedIn ? 'outline' : 'primary'}
+                title={checkedIn ? 'Check out' : 'Check in'}
+                variant={checkedIn ? 'outline' : 'primary'}
                 loading={check.isPending}
-                onPress={() => (today.data.hasCheckedIn ? void clockOut() : check.mutate('check-in'))}
+                onPress={() => (checkedIn ? void clockOut() : check.mutate('check-in'))}
               />
             )}
-            {!today.data.hasCheckedOut && today.data.clockIn?.locationRequired ? (
+            {!checkedOut && today.data.clockIn?.locationRequired ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
                 <Ionicons name="location-outline" size={16} color={c.muted} />
                 <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-                  Clock {today.data.hasCheckedIn ? 'out' : 'in'} at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
+                  Clock {checkedIn ? 'out' : 'in'} at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
                 </Txt>
               </View>
             ) : null}
@@ -223,7 +287,7 @@ export default function TodayScreen() {
                 ) : null}
               </>
             ) : null}
-            {!today.data.hasCheckedIn && today.data.selfieRequired && !phoneBlocked ? (
+            {!checkedIn && today.data.selfieRequired && !phoneBlocked ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
                 <Ionicons name="camera-outline" size={16} color={c.muted} />
                 <Txt variant="small" tone="muted" style={{ flex: 1 }}>

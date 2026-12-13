@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["TrustedClockModule"] },
+  "android": { "modules": ["expo.modules.trustedclock.TrustedClockModule"] }
+}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { get } from '@/core/api'
+import { getCached } from '@/core/offline-cache'
 import type { Option } from '@/core/picker'
 
 /** Terms, the teacher's classes and subjects, and the school's grading rules (same API and rules as the web portal). */
@@ -26,8 +26,8 @@ interface StaffClasses {
   managedClasses?: { classId?: string; class?: ClassRef }[]
 }
 
-export const useSessions = () => useQuery({ queryKey: ['academic-sessions'], queryFn: () => get<Session[]>('/staff/academic-sessions'), staleTime: 5 * 60_000 })
-export const useStaffClasses = () => useQuery({ queryKey: ['staff-classes'], queryFn: () => get<StaffClasses>('/staff/classes'), staleTime: 60_000 })
+export const useSessions = () => useQuery({ queryKey: ['academic-sessions'], queryFn: () => getCached<Session[]>('/staff/academic-sessions'), staleTime: 5 * 60_000 })
+export const useStaffClasses = () => useQuery({ queryKey: ['staff-classes'], queryFn: () => getCached<StaffClasses>('/staff/classes'), staleTime: 60_000 })
 
 /** Every term, newest session first, and the current one. */
 export function useTerms() {

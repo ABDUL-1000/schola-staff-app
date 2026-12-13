@@ -81,7 +81,7 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   }
   if (token) config.headers.Authorization = `Bearer ${token}`
   // Clock-in only accepts approved phones.
-  if (/\/attendance\/(check-in|check-out|today|device-request)/.test(String(config.url ?? ''))) {
+  if (/\/attendance\/(check-in|check-out|offline-clock|today|device-request)/.test(String(config.url ?? ''))) {
     for (const [k, v] of Object.entries(await deviceHeaders())) config.headers.set(k, v)
   }
   return config

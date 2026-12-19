@@ -24,6 +24,6 @@ export async function getCached<T>(path: string): Promise<T> {
 
 /** Forget every saved copy (another person may sign in next). */
 export async function clearOfflineCache() {
-  const keys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) => k.startsWith(PREFIX) || k === 'schola.attendanceToday' || k === 'schola.clockAnchor')
+  const keys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) => k.startsWith(PREFIX) || k.startsWith('schola.register.') || k === 'schola.offlineReady' || k === 'schola.attendanceToday' || k === 'schola.clockAnchor')
   if (keys.length) await AsyncStorage.multiRemove(keys).catch(() => undefined)
 }

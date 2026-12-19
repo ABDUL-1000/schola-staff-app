@@ -90,3 +90,36 @@ export async function takeClockInSelfie() {
   if (!photo) throw new ClockInStopped('Take a selfie to clock in.')
   return { uri: photo.uri, type: photo.mimeType || 'image/jpeg', name: photo.fileName || 'selfie.jpg' }
 }
+
+// ── The school's location rule, checked on the phone (for clocking offline) ──
+// Same numbers and wording as the backend's utils/clock-in-location.ts, so an offline
+// clock-in or out is refused on the spot instead of being refused later when it syncs.
+const MAX_ACCURACY = 300
+const ACCURACY_SLACK = 50
+
+function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const R = 6371000
+  const rad = (d: number) => (d * Math.PI) / 180
+  const dLat = rad(bLat - aLat)
+  const dLng = rad(bLng - aLng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/** Throws ClockInStopped if this position isn't allowed by the school's (saved) locations. */
+export function checkClockInPosition(rule: ClockInRule | undefined, position: ClockInPosition | undefined, action: 'in' | 'out') {
+  if (!rule?.locationRequired || !rule.locations.length) return
+  const verb = `clock ${action}`
+  if (!position) throw new ClockInStopped(`Your school needs your location to ${action === 'in' ? 'clock you in' : 'clock you out'}. Turn on location for Schola and try again.`)
+  if (position.mocked) throw new ClockInStopped(`A fake-location app is on. Turn it off to ${verb}.`)
+  if (position.accuracy != null && position.accuracy > MAX_ACCURACY) {
+    throw new ClockInStopped(`Your location is too rough (about ${Math.round(position.accuracy)} m). Turn on precise location, step outside or near a window, and try again.`)
+  }
+  const measured = rule.locations.map((l) => ({ l, d: distanceMeters(position.latitude, position.longitude, l.latitude, l.longitude) }))
+  const slack = Math.min(position.accuracy ?? 0, ACCURACY_SLACK)
+  if (measured.some((x) => x.d - slack <= x.l.radiusMeters)) return
+  const nearest = [...measured].sort((a, b) => a.d - a.l.radiusMeters - (b.d - b.l.radiusMeters))[0]
+  const away = Math.round(nearest.d)
+  const far = away >= 1000 ? `${(away / 1000).toFixed(1)} km` : `${away} m`
+  throw new ClockInStopped(`You're about ${far} from ${nearest.l.name}. You can only ${verb} at school (within ${nearest.l.radiusMeters} m).`)
+}

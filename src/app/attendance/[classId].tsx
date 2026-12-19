@@ -2,34 +2,30 @@ import { useMemo, useState } from 'react'
 import { FlatList, Pressable, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useNetInfo } from '@react-native-community/netinfo'
-import { APIError, api, errorText, get } from '@/core/api'
+import { APIError, api, errorText } from '@/core/api'
+import { dayKey, loadRegister } from '@/features/register'
+import type { Status } from '@/features/register'
 import { enqueue } from '@/core/offline-queue'
+import { useAuth } from '@/core/auth'
+import { timeProof } from '@/features/offline-clock'
 import { Button, Notice, Txt, useColors } from '@/core/ui'
 import { fonts, radius, size, space } from '@/core/theme'
 
 import { tr } from '@/core/i18n'
-type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
-interface Row {
-  student: { id: string; fullname: string; regNumber: string | null }
-  attendance: { status: Status } | null
-}
-
 const STATUSES: { key: Status; short: string }[] = [
   { key: 'PRESENT', short: 'P' },
   { key: 'ABSENT', short: 'A' },
   { key: 'LATE', short: 'L' },
   { key: 'EXCUSED', short: 'E' },
 ]
-/** yyyy-mm-dd in the phone's time zone. */
-const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Take one class's register. Works offline: the class list is cached, saves are queued. */
 export default function RegisterScreen() {
   const { classId, name } = useLocalSearchParams<{ classId: string; name?: string }>()
   const c = useColors()
   const qc = useQueryClient()
+  const { session } = useAuth()
   const net = useNetInfo()
   const offline = net.isConnected === false
   // Attendance can be marked for today or yesterday (it locks after 48 hours).
@@ -42,24 +38,10 @@ export default function RegisterScreen() {
     ]
   })
   const [date, setDate] = useState(days[0].key)
-  const cacheKey = `schola.register.${classId}`
-
   const register = useQuery({
     queryKey: ['register', classId, date],
-    queryFn: async () => {
-      try {
-        const rows = await get<Row[]>(`/staff/attendance/class/${classId}/records`, { date })
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(rows.map((r) => ({ student: r.student, attendance: null }))))
-        return { rows, cached: false }
-      } catch (e) {
-        // Offline: use the last class list saved on this phone.
-        if ((e as APIError).statusCode === 0) {
-          const raw = await AsyncStorage.getItem(cacheKey)
-          if (raw) return { rows: JSON.parse(raw) as Row[], cached: true }
-        }
-        throw e
-      }
-    },
+    // Offline: the class list kept on this phone (also saved by the download at sign-in).
+    queryFn: () => loadRegister(classId, date),
   })
 
   // Marks: what's saved for the day (everyone present by default), plus the teacher's changes.
@@ -77,7 +59,9 @@ export default function RegisterScreen() {
     const body = { date, attendanceData: rows.map((r) => ({ studentId: r.student.id, status: marks[r.student.id] ?? 'PRESENT' })) }
     const url = `/staff/attendance/class/${classId}/bulk`
     const queueIt = async () => {
-      await enqueue({ key: `register:${classId}:${date}`, label: `${name ?? 'Class'} register (${dayLabel})`, method: 'post', url, body })
+      // Proof of when it was taken, so it isn't locked if it can only be sent days later.
+      const proof = await timeProof(session?.user.id ?? '')
+      await enqueue({ key: `register:${classId}:${date}`, label: `${name ?? 'Class'} register (${dayLabel})`, method: 'post', url, body: { ...body, ...proof } })
       setMessage({ tone: 'warning', text: "You're offline. The register is saved on this phone and will be sent when you're back online." })
     }
     setSaving(true)

@@ -10,17 +10,19 @@ import type { APIError } from '@/core/api'
 import { useAuth } from '@/core/auth'
 import { useUnreadCount } from '@/core/notifications'
 import { useOfflineQueue } from '@/core/offline-queue'
+import { getCached } from '@/core/offline-cache'
 import { Badge, Button, Card, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
 import { useIsTertiary, useMyCourses } from '@/features/tertiary/api'
-import { ClockInStopped, LocationProblem, confirmItsYou, getClockInPosition, openLocationSettings, takeClockInSelfie } from '@/features/clock-in'
+import { ClockInStopped, LocationProblem, checkClockInPosition, confirmItsYou, getClockInPosition, openLocationSettings, takeClockInSelfie } from '@/features/clock-in'
 import type { ClockInRule } from '@/features/clock-in'
 import { ClockMomentSheet, worked } from '@/features/clock-moment'
 import type { ClockMoment } from '@/features/clock-moment'
 import { confirm } from '@/core/confirm'
 import { Logo, MyAvatar } from '@/features/menu'
-import { dismissOfflineClock, isOffline, offlineClockProblem, recordOfflineClock, saveAnchor, useOfflineClocks } from '@/features/offline-clock'
+import { OfflineReadyCard } from '@/features/offline-ready-card'
+import { dismissOfflineClock, isOffline, useOfflineClockStatus, offlineClockProblem, recordOfflineClock, saveAnchor, useOfflineClocks } from '@/features/offline-clock'
 
 import { tr } from '@/core/i18n'
 interface Today {
@@ -89,6 +91,8 @@ export default function TodayScreen() {
     if (staffId && anchor) void saveAnchor(staffId, anchor)
   }, [staffId, anchor])
   const refreshToday = useCallback(() => void qc.invalidateQueries({ queryKey: ['attendance', 'today'] }), [qc])
+  // Offline: until when clocking still works, or why it can't (restarted, offline too long).
+  const clockStatus = useOfflineClockStatus(staffId, !!today.data?.offline)
   const offlineClocks = useOfflineClocks(refreshToday).items.filter((i) => i.staffId === staffId)
   const waitingToday = offlineClocks.filter((i) => !i.error && dayOf(i.at) === new Date().toDateString())
   const waitingIn = waitingToday.find((i) => i.kind === 'check-in')
@@ -98,7 +102,7 @@ export default function TodayScreen() {
   const checkedOut = !!today.data?.hasCheckedOut || !!waitingOut
   const inTime = today.data?.record?.checkinTime ?? (waitingIn ? new Date(waitingIn.at).toISOString() : null)
   const outTime = today.data?.record?.checkoutTime ?? (waitingOut ? new Date(waitingOut.at).toISOString() : null)
-  const timetable = useQuery({ queryKey: ['timetable'], queryFn: () => get<Timetable>('/staff/timetable') })
+  const timetable = useQuery({ queryKey: ['timetable'], queryFn: () => getCached<Timetable>('/staff/timetable') })
   const teaching = useTeaching()
   // Every class you teach a subject in or are form teacher of, counted once.
   const classCount = new Set([...teaching.subjects.map((x) => x.classId), ...teaching.formClasses.map((x) => x.classId)]).size
@@ -139,6 +143,9 @@ export default function TodayScreen() {
       const offline = async (): Promise<ClockRecord & { offline?: boolean }> => {
         const problem = await offlineClockProblem(staffId)
         if (problem) throw new ClockInStopped(problem)
+        // The server checks the location again when it syncs; checking here too means a clock-in
+        // or out away from school is refused now, not hours later after it showed as done.
+        checkClockInPosition(today.data?.clockIn, where, kind === 'check-in' ? 'in' : 'out')
         const item = await recordOfflineClock(staffId, kind, where, selfie)
         const at = new Date(item.at).toISOString()
         return kind === 'check-in' ? { checkinTime: at, checkoutTime: null, lateMinutes: 0, offline: true } : { checkinTime: inTime, checkoutTime: at, lateMinutes: 0, offline: true }
@@ -238,7 +245,13 @@ export default function TodayScreen() {
                 ? `In at ${time(inTime)}${checkedOut ? `, out at ${time(outTime)} · ${worked(inTime, outTime)} worked. See you tomorrow!` : ''}`
                 : `School opens at ${today.data.policy.workdayStartTime}`}
             </Txt>
-            {today.data.offline ? <Notice text={tr('You\'re offline. You can still clock in and out: the real time is saved on this phone and sent when you\'re back online.')} /> : null}
+            {today.data.offline && !checkedOut ? (
+              clockStatus?.problem ? (
+                <Notice tone="danger" text={tr(clockStatus.problem)} />
+              ) : clockStatus?.until ? (
+                <Notice text={tr("You're offline. You can still clock in and out until {{when}}: the real time is saved on this phone. Connect to the internet before then.", { when: new Date(clockStatus.until).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })} />
+              ) : null
+            ) : null}
             {waitingToday.length ? <Notice tone="primary" text={tr('Clocked {{value}} offline. It will be sent when you\'re back online.', { value: waitingOut ? 'out' : 'in' })} /> : null}
             {refusedClocks.map((r) => (
               <View key={r.id} style={{ gap: space(1) }}>
@@ -349,6 +362,8 @@ export default function TodayScreen() {
           ))
         )}
       </Card>
+
+      {!tertiary && <OfflineReadyCard />}
 
       <Card onPress={() => router.push('/notifications')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>

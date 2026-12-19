@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
-import { errorText, get } from '@/core/api'
+import { errorText } from '@/core/api'
+import { getCached } from '@/core/offline-cache'
 import { dismissFailed, useOfflineQueue } from '@/core/offline-queue'
+import { SYNC_WITHIN_MS, provenAt } from '@/features/offline-clock'
 import { Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { isSchoolAdmin, useProfile } from '@/features/profile/api'
@@ -18,11 +21,30 @@ interface FormClass {
   isMine?: boolean
 }
 
+const when = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/**
+ * When a register saved offline stops being accepted: 7 days after it was taken when it
+ * carries proof of when (see offline-clock timeProof), else 48 hours after its day began.
+ */
+function registerDeadline(body: { date: string; anchorT?: unknown; anchorElapsed?: unknown; eventElapsed?: unknown }) {
+  const taken = provenAt(body)
+  if (taken !== null) return taken + SYNC_WITHIN_MS
+  const [y, m, d] = body.date.split('-').map(Number)
+  return new Date(y, m - 1, d).getTime() + 48 * 3_600_000
+}
+
 /** Classes you can take the register for: your form classes, and every class for school admins. */
 export default function AttendanceScreen() {
   const c = useColors()
   const queue = useOfflineQueue()
-  const classes = useQuery({ queryKey: ['form-classes'], queryFn: () => get<FormClass[]>('/staff/form-class') })
+  const [openedAt] = useState(Date.now)
+  // The first register that would be locked if it isn't sent in time.
+  const nextDeadline = queue.pending
+    .filter((p) => p.key.startsWith('register:'))
+    .map((p) => ({ label: p.label, at: registerDeadline(p.body as Parameters<typeof registerDeadline>[0]) }))
+    .sort((a, b) => a.at - b.at)[0]
+  const classes = useQuery({ queryKey: ['form-classes'], queryFn: () => getCached<FormClass[]>('/staff/form-class') })
   const profile = useProfile()
   const admin = isSchoolAdmin(profile.data)
   // Exam officers also get every class from this list, but only form teachers (and admins) take registers.
@@ -36,6 +58,7 @@ export default function AttendanceScreen() {
       <Txt tone="muted">{"Take the register, even without internet. It syncs when you're back online."}</Txt>
 
       {queue.pending.length > 0 && <Notice text={tr('{{length}} waiting to sync{{value}}.', { length: queue.pending.length, value: queue.syncing ? tr('(sending now…)') : '' })} />}
+      {nextDeadline ? <Notice tone={nextDeadline.at - openedAt < 12 * 3_600_000 ? 'danger' : 'warning'} text={tr('Connect to the internet before {{when}} so the {{label}} is accepted. After that it is locked.', { when: when(nextDeadline.at), label: nextDeadline.label })} /> : null}
       {queue.failed.map((f) => (
         <Card key={f.id} style={{ borderLeftWidth: 4, borderLeftColor: c.danger }}>
           <Txt weight="medium">{f.label}</Txt>

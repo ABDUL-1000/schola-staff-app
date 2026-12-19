@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { loadLanguage, syncLanguage } from '@/core/i18n'
 import { BrandSplash } from '@/features/brand-splash'
 import { AppUpdates } from '@/core/app-updates'
+import { useOfflineDownload } from '@/features/offline-download'
 
 void SplashScreen.preventAutoHideAsync()
 // Light / dark / same as phone, as chosen in Settings.
@@ -63,6 +64,8 @@ function Navigator() {
   useEffect(() => {
     if (status === 'signedIn') void syncLanguage()
   }, [status])
+  // Save classes, registers, score sheets and the timetable for offline use, without opening each screen.
+  useOfflineDownload(status === 'signedIn')
   const dark = useColorScheme() === 'dark'
   const c = dark ? darkColors : colors
 

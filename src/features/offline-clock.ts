@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import NetInfo from '@react-native-community/netinfo'
 import { TrustedClock } from '../../modules/trusted-clock'
@@ -73,6 +73,43 @@ export async function offlineClockProblem(staffId: string): Promise<string | nul
   if (a.bootId !== TrustedClock.bootId() || TrustedClock.elapsedMs() < a.elapsed) return 'Your phone restarted since it was last online. Connect to the internet once to clock in.'
   if (TrustedClock.elapsedMs() - a.elapsed > ANCHOR_MAX_AGE_MS) return "Your phone hasn't been online for 3 days. Connect to the internet once to clock in."
   return null
+}
+
+/**
+ * Signed proof of "now" for something saved offline (a register), so the server knows when it
+ * was really taken even if it's sent days later. Null when the phone can't give one (no anchor,
+ * restarted, or offline too long): then the server counts from when it arrives.
+ */
+export async function timeProof(staffId: string) {
+  if (!staffId || (await offlineClockProblem(staffId))) return null
+  const a = await readAnchor(staffId)
+  if (!a || !TrustedClock) return null
+  return { anchorT: a.t, anchorSig: a.sig, anchorElapsed: a.elapsed, eventElapsed: TrustedClock.elapsedMs(), deviceTime: Date.now() }
+}
+
+/** When a proof says it was taken (the same sum the server does). */
+export const provenAt = (p: { anchorT?: unknown; anchorElapsed?: unknown; eventElapsed?: unknown }) =>
+  typeof p.anchorT === 'string' && typeof p.anchorElapsed === 'number' && typeof p.eventElapsed === 'number' ? Date.parse(p.anchorT) + (p.eventElapsed - p.anchorElapsed) : null
+
+/** Things saved offline must reach the server within this long (same as the server). */
+export const SYNC_WITHIN_MS = 7 * 24 * 60 * 60 * 1000
+
+/** Clocking offline: why it can't now, or until when it can (for the warning on Home). */
+export function useOfflineClockStatus(staffId: string, active: boolean) {
+  const [status, setStatus] = useState<{ problem: string | null; until: number | null } | null>(null)
+  useEffect(() => {
+    if (!active || !staffId) return
+    let live = true
+    void (async () => {
+      const problem = await offlineClockProblem(staffId)
+      const a = await readAnchor(staffId)
+      if (live) setStatus({ problem, until: !problem && a ? Date.parse(a.t) + ANCHOR_MAX_AGE_MS : null })
+    })()
+    return () => {
+      live = false
+    }
+  }, [staffId, active])
+  return active ? status : null
 }
 
 // ── Waiting clock-ins ──────────────────────────────────────

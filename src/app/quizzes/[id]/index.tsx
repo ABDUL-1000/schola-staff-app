@@ -62,7 +62,8 @@ export default function QuizScreen() {
       text: 'Choose from the question bank',
       go: () => router.push({ pathname: '/past-questions', params: { examId: id, subject } }),
     },
-    { icon: 'create-outline', title: 'Write a question', text: 'Type your own', go: () => router.push({ pathname: '/quizzes/[id]/write', params: { id } }) },
+    { icon: 'create-outline', title: 'Write a question', text: 'Type your own, with equations, diagrams and pictures', go: () => router.push({ pathname: '/quizzes/[id]/write', params: { id } }) },
+    { icon: 'document-text-outline', title: 'Upload from Word', text: 'Questions, answers, equations and pictures from a .docx', go: () => router.push({ pathname: '/quizzes/[id]/word', params: { id } }) },
   ]
 
   return (
@@ -174,7 +175,15 @@ export default function QuizScreen() {
         const right = x.options.find((o) => o.isCorrect)?.text
         return (
           <Card key={x.id}>
-            <QuestionView n={i + 1} text={x.text} options={opts} answer={right} explanation={x.explanation} />
+            <QuestionView
+              n={i + 1}
+              text={x.text}
+              options={opts}
+              answer={right}
+              explanation={x.explanation}
+              images={(x.attachments ?? []).filter((a) => (a.mimeType ?? 'image/').startsWith('image/')).map((a) => a.fileUrl)}
+              optionImages={x.options.map((o) => o.imageUrl)}
+            />
             {draft ? (
               <Pressable
                 onPress={() =>

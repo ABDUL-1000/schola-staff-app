@@ -1,7 +1,8 @@
-import { Pressable, ScrollView, View } from 'react-native'
+import { Image, Pressable, ScrollView, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
+import { MathText } from '@/features/math/math-text'
 
 /** A row of pill buttons (single choice). Scrolls sideways when it doesn't fit. */
 export function Chips<T extends string | number>({
@@ -43,8 +44,26 @@ export function Chips<T extends string | number>({
   )
 }
 
-/** An objective question with its options; the right one is marked when `answer` is given. */
-export function QuestionView({ n, text, options, answer, explanation, meta }: { n?: number; text: string; options: string[]; answer?: string; explanation?: string | null; meta?: string }) {
+/** An objective question with its options (equations and pictures drawn); the right one is marked when `answer` is given. */
+export function QuestionView({
+  n,
+  text,
+  options,
+  answer,
+  explanation,
+  meta,
+  images,
+  optionImages,
+}: {
+  n?: number
+  text: string
+  options: string[]
+  answer?: string
+  explanation?: string | null
+  meta?: string
+  images?: string[]
+  optionImages?: (string | null | undefined)[]
+}) {
   const c = useColors()
   return (
     <View style={{ gap: space(2) }}>
@@ -53,10 +72,8 @@ export function QuestionView({ n, text, options, answer, explanation, meta }: { 
           {meta}
         </Txt>
       ) : null}
-      <Txt weight="medium">
-        {n ? `${n}. ` : ''}
-        {text}
-      </Txt>
+      <MathText text={`${n ? `${n}. ` : ''}${text}`} />
+      {images?.map((src) => <Image key={src} source={{ uri: src }} resizeMode="contain" style={{ width: '100%', height: 190, borderRadius: radius.md, backgroundColor: '#fff' }} />)}
       {options.map((o, i) => {
         const right = answer !== undefined && o === answer
         return (
@@ -64,17 +81,14 @@ export function QuestionView({ n, text, options, answer, explanation, meta }: { 
             <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: right ? c.success : c.border }}>
               {right ? <Ionicons name="checkmark" size={14} color={c.white} /> : <Txt variant="small">{String.fromCharCode(65 + i)}</Txt>}
             </View>
-            <Txt style={{ flex: 1, color: right ? c.success : c.text }} weight={right ? 'semibold' : 'regular'}>
-              {o}
-            </Txt>
+            <View style={{ flex: 1, gap: 4 }}>
+              {o ? <MathText text={o} color={right ? c.success : c.text} /> : null}
+              {optionImages?.[i] ? <Image source={{ uri: optionImages[i]! }} resizeMode="contain" style={{ width: 140, height: 90, borderRadius: radius.sm, backgroundColor: '#fff' }} /> : null}
+            </View>
           </View>
         )
       })}
-      {explanation ? (
-        <Txt variant="small" tone="muted">
-          {explanation}
-        </Txt>
-      ) : null}
+      {explanation ? <MathText text={explanation} size={13} color={c.muted} /> : null}
     </View>
   )
 }

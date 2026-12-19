@@ -28,6 +28,8 @@ export interface QuizOption {
   text: string
   isCorrect: boolean
   orderIndex: number
+  /** A picture used as the option. */
+  imageUrl?: string | null
 }
 export interface QuizQuestion {
   id: string
@@ -37,6 +39,8 @@ export interface QuizQuestion {
   allocatedScore: string | number
   orderIndex: number
   options: QuizOption[]
+  /** Pictures/diagrams on the question. */
+  attachments?: { fileUrl: string; fileName?: string; mimeType?: string | null }[]
 }
 export interface QuizSection {
   id: string
@@ -64,6 +68,8 @@ export interface NewQuestion {
   answer: string
   explanation?: string
   marks: number
+  /** Pictures/diagrams (uploaded web addresses). */
+  images?: string[]
 }
 
 /** Where a quiz is in its life: draft → live → closed. Practice quizzes skip the exam officer. */
@@ -101,8 +107,40 @@ export function useQuizAction<B = void, R = unknown>(fn: (b: B) => Promise<R>) {
 export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string }) =>
   post<{ exam: { id: string } }>('/staff/exam/create', { ...b, type: 'QUIZ' })
 
-export const addQuestions = (examId: string, questions: NewQuestion[], sectionTitle?: string) =>
-  post<{ message: string }>('/staff/ai/save-questions', { target: 'exam', examId, questions, sectionTitle })
+/** Add questions to a draft quiz. Older servers only had the AI route for this. */
+export const addQuestions = async (examId: string, questions: NewQuestion[], sectionTitle?: string) => {
+  try {
+    return await post<{ message: string }>(`/staff/exam/${examId}/questions`, { questions, sectionTitle })
+  } catch (e) {
+    if ((e as { statusCode?: number }).statusCode !== 404) throw e
+    return post<{ message: string }>('/staff/ai/save-questions', { target: 'exam', examId, questions, sectionTitle })
+  }
+}
+
+/** Upload a picture (photo or diagram) for a question; gives back its web address. */
+export async function uploadPicture(asset: { uri: string; fileName?: string | null; mimeType?: string | null }) {
+  const form = new FormData()
+  const type = asset.mimeType || 'image/jpeg'
+  const name = asset.fileName || `picture.${type.split('/')[1] || 'jpg'}`
+  form.append('file', { uri: asset.uri, name, type } as unknown as Blob)
+  form.append('folder', 'exams')
+  const r = await api.post('/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })
+  return (r.data.data as { url: string }).url
+}
+
+/** Questions read from a Word file by the server (pictures already uploaded). */
+export interface WordQuestions {
+  sections: { title: string; instructions: string | null; questions: { text: string; options: string[]; answer: string; marks: number | null; images: string[] }[] }[]
+  warnings: string[]
+  equations: number
+  skippedPictures: number
+}
+export async function readWordFile(file: { uri: string; name: string; mimeType?: string | null }) {
+  const form = new FormData()
+  form.append('file', { uri: file.uri, name: file.name, type: file.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } as unknown as Blob)
+  const r = await api.post('/staff/question-tools/word-import', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000 })
+  return r.data.data as WordQuestions
+}
 
 export const updateQuiz = async (id: string, body: Record<string, unknown>) => (await api.patch(`/staff/exam/${id}`, body)).data
 export const publishQuiz = (id: string) => post(`/staff/exam/${id}/publish`)
@@ -131,7 +169,8 @@ export function withoutQuestion(quiz: QuizDetail, questionId: string) {
           questionType: q.questionType,
           allocatedScore: Number(q.allocatedScore),
           orderIndex: qi,
-          options: q.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect, orderIndex: o.orderIndex })),
+          // Keep option pictures: the server replaces the options with what's sent.
+          options: q.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect, orderIndex: o.orderIndex, imageUrl: o.imageUrl ?? null })),
         })),
       })),
   }

@@ -116,6 +116,10 @@ function Navigator() {
               <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: 'Quiz' }} />
               <Stack.Screen name="quizzes/[id]/write" options={{ ...header, title: 'Write a question' }} />
               <Stack.Screen name="quizzes/[id]/ai" options={{ ...header, title: 'AI questions' }} />
+              <Stack.Screen name="quizzes/[id]/word" options={{ ...header, title: 'Upload from Word' }} />
+              <Stack.Screen name="form-class/[classId]/index" options={{ ...header, title: 'Form class' }} />
+              <Stack.Screen name="form-class/[classId]/add" options={{ ...header, title: 'Add a student' }} />
+              <Stack.Screen name="form-class/[classId]/import" options={{ ...header, title: 'Add many students' }} />
               <Stack.Screen name="quizzes/[id]/results" options={{ ...header, title: 'Results' }} />
               <Stack.Screen name="quizzes/[id]/attempt" options={{ ...header, title: 'Answers' }} />
               <Stack.Screen name="past-questions" options={{ ...header, title: 'Past questions' }} />

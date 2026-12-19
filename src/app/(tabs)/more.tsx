@@ -50,6 +50,14 @@ export default function MoreScreen() {
         </Group>
       ) : null}
 
+      {formTeacher ? (
+        <Group title="My form class">
+          {teaching.formClasses.map((fc) => (
+            <Item key={fc.classId} icon="people-outline" label={fc.className} hint="See your students, add one or add many" to={`/form-class/${fc.classId}`} />
+          ))}
+        </Group>
+      ) : null}
+
       <Group title="Work">
         {bursar || formTeacher ? (
           <Item icon="cash-outline" label="Student fees" hint={bursar ? 'See balances and record payments' : 'Your class’s fee status'} to="/fees" />

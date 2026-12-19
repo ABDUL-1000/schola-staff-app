@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { Alert, Pressable, View } from 'react-native'
+import { Alert, Image, Pressable, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
+import * as ImagePicker from 'expo-image-picker'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
-import { Button, Card, Field, Screen, Txt, useColors } from '@/core/ui'
-import { space } from '@/core/theme'
-import { addQuestions, useQuizAction } from '@/features/teach/api'
+import { Button, Card, Screen, Txt, useColors } from '@/core/ui'
+import { radius, space } from '@/core/theme'
+import { addQuestions, uploadPicture, useQuizAction } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
+import { MathInput } from '@/features/math/math-input'
+import { DiagramSheet } from '@/features/diagram/diagram-sheet'
 
-/** Type one objective question: 2–5 options, tap the right one. */
+const MAX_PICTURES = 6
+
+/** Type one objective question: 2–5 options, tap the right one. Equations, diagrams and pictures can go in. */
 export default function WriteQuestionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const c = useColors()
@@ -17,9 +22,20 @@ export default function WriteQuestionScreen() {
   const [right, setRight] = useState(-1)
   const [explanation, setExplanation] = useState('')
   const [marks, setMarks] = useState(1)
+  const [images, setImages] = useState<string[]>([])
+  const [diagram, setDiagram] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
   const save = useQuizAction((another: boolean) =>
     addQuestions(id, [
-      { type: 'OBJECTIVE', text: text.trim(), options: options.map((o) => o.trim()).filter(Boolean), answer: options[right].trim(), explanation: explanation.trim() || undefined, marks },
+      {
+        type: 'OBJECTIVE',
+        text: text.trim(),
+        options: options.map((o) => o.trim()).filter(Boolean),
+        answer: options[right].trim(),
+        explanation: explanation.trim() || undefined,
+        marks,
+        images: images.length ? images : undefined,
+      },
     ]).then(() => another),
   )
 
@@ -28,6 +44,26 @@ export default function WriteQuestionScreen() {
     setOptions(['', '', '', ''])
     setRight(-1)
     setExplanation('')
+    setImages([])
+  }
+
+  const addPhoto = async () => {
+    if (images.length >= MAX_PICTURES) return Alert.alert('Enough pictures', `A question can have up to ${MAX_PICTURES} pictures.`)
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
+    if (!perm.granted) return Alert.alert('Allow photo access', 'To add a picture, allow Schola Staff to use your photos in Settings.')
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 })
+    if (res.canceled || !res.assets[0]) return
+    const asset = res.assets[0]
+    if (asset.fileSize && asset.fileSize > 8 * 1024 * 1024) return Alert.alert('Picture too big', 'Choose a picture under 8MB.')
+    setPhotoBusy(true)
+    try {
+      const url = await uploadPicture(asset)
+      setImages((p) => [...p, url])
+    } catch (e) {
+      Alert.alert("Couldn't add the picture", errorText(e))
+    } finally {
+      setPhotoBusy(false)
+    }
   }
 
   const submit = async (another: boolean) => {
@@ -50,7 +86,35 @@ export default function WriteQuestionScreen() {
   return (
     <Screen edges={['bottom']}>
       <Card>
-        <Field label="Question" value={text} onChangeText={setText} multiline placeholder="e.g. What is 3/4 + 1/8?" style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: space(3) }} />
+        <MathInput
+          label="Question"
+          value={text}
+          onChangeText={setText}
+          multiline
+          maxLength={4000}
+          placeholder="e.g. What is 3/4 + 1/8?"
+          extras={[
+            { icon: 'shapes-outline', label: 'Diagram', onPress: () => (images.length >= MAX_PICTURES ? Alert.alert('Enough pictures', `A question can have up to ${MAX_PICTURES} pictures.`) : setDiagram(true)) },
+            { icon: 'image-outline', label: 'Picture', onPress: () => void addPhoto(), busy: photoBusy },
+          ]}
+        />
+        {images.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+            {images.map((src, i) => (
+              <View key={src}>
+                <Image source={{ uri: src }} resizeMode="contain" style={{ width: 130, height: 92, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: '#fff' }} />
+                <Pressable
+                  onPress={() => setImages((p) => p.filter((_, j) => j !== i))}
+                  hitSlop={8}
+                  accessibilityLabel="Remove picture"
+                  style={{ position: 'absolute', top: -8, right: -8, backgroundColor: c.card, borderRadius: 12 }}
+                >
+                  <Ionicons name="close-circle" size={24} color={c.danger} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </Card>
       <Card>
         <Txt variant="small" weight="medium" tone="muted">
@@ -62,7 +126,7 @@ export default function WriteQuestionScreen() {
               <Ionicons name={right === i ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={right === i ? c.success : c.muted} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              <Field label={`Option ${String.fromCharCode(65 + i)}`} value={o} onChangeText={(v) => setOptions((p) => p.map((x, j) => (j === i ? v : x)))} maxLength={500} />
+              <MathInput compact label={`Option ${String.fromCharCode(65 + i)}`} value={o} onChangeText={(v) => setOptions((p) => p.map((x, j) => (j === i ? v : x)))} maxLength={500} />
             </View>
             {options.length > 2 ? (
               <Pressable
@@ -81,7 +145,7 @@ export default function WriteQuestionScreen() {
         {options.length < 5 ? <Button title="Add option" variant="ghost" onPress={() => setOptions((p) => [...p, ''])} /> : null}
       </Card>
       <Card>
-        <Field label="Explanation (optional, students see it after)" value={explanation} onChangeText={setExplanation} multiline style={{ minHeight: 70, textAlignVertical: 'top', paddingTop: space(3) }} />
+        <MathInput label="Explanation (optional, students see it after)" value={explanation} onChangeText={setExplanation} multiline maxLength={4000} />
         <Txt variant="small" weight="medium" tone="muted">
           Marks
         </Txt>
@@ -89,6 +153,7 @@ export default function WriteQuestionScreen() {
       </Card>
       <Button title="Save and write another" variant="outline" loading={save.isPending && save.variables === true} onPress={() => void submit(true)} />
       <Button title="Save" loading={save.isPending && save.variables === false} onPress={() => void submit(false)} />
+      <DiagramSheet open={diagram} onClose={() => setDiagram(false)} onAdd={(url) => setImages((p) => [...p, url].slice(0, MAX_PICTURES))} />
     </Screen>
   )
 }

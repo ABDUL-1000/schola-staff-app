@@ -11,6 +11,7 @@ import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold'
 import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { AuthProvider, useAuth } from '@/core/auth'
 import { colors, darkColors, fonts } from '@/core/theme'
 import { loadTheme } from '@/core/appearance'
@@ -47,11 +48,13 @@ export default function RootLayout() {
   if ((!fontsLoaded && !fontError) || !langReady) return null
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <Navigator />
-        </AuthProvider>
-      </QueryClientProvider>
+      <KeyboardProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <Navigator />
+          </AuthProvider>
+        </QueryClientProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   )
 }
@@ -130,9 +133,20 @@ function Navigator() {
               <Stack.Screen name="tertiary/advising" options={{ ...header, title: t('Course advising') }} />
               <Stack.Screen name="tertiary/registration/[id]" options={{ ...header, title: t('Registration') }} />
               <Stack.Screen name="tertiary/results" options={{ ...header, title: t('Results approval') }} />
-              <Stack.Screen name="quizzes/index" options={{ ...header, title: t('Quizzes') }} />
-              <Stack.Screen name="quizzes/new" options={{ ...header, title: t('New quiz') }} />
-              <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: t('Quiz') }} />
+              <Stack.Screen name="quizzes/index" options={{ ...header, title: t('CBT tests & quizzes') }} />
+              <Stack.Screen name="quizzes/new" options={{ ...header, title: t('New CBT') }} />
+              <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: t('CBT') }} />
+              <Stack.Screen name="attendance/analysis/[classId]" options={{ ...header, title: t('Attendance analysis') }} />
+              <Stack.Screen name="quizzes/[id]/sitting" options={{ ...header, title: t('Who sat it') }} />
+              <Stack.Screen name="quizzes/[id]/mark" options={{ ...header, title: t('Mark answers') }} />
+              <Stack.Screen name="papers/index" options={{ ...header, title: t('Question papers') }} />
+              <Stack.Screen name="papers/new" options={{ ...header, title: t('New question paper') }} />
+              <Stack.Screen name="papers/[id]/index" options={{ ...header, title: t('Question paper') }} />
+              <Stack.Screen name="papers/[id]/question" options={{ ...header, title: t('Question') }} />
+              <Stack.Screen name="papers/[id]/section" options={{ ...header, title: t('Section') }} />
+              <Stack.Screen name="review/index" options={{ ...header, title: t('Exam review') }} />
+              <Stack.Screen name="review/paper/[id]" options={{ ...header, title: t('Review paper') }} />
+              <Stack.Screen name="review/cbt/[id]" options={{ ...header, title: t('Review CBT') }} />
               <Stack.Screen name="quizzes/[id]/write" options={{ ...header, title: t('Write a question') }} />
               <Stack.Screen name="quizzes/[id]/ai" options={{ ...header, title: t('AI questions') }} />
               <Stack.Screen name="quizzes/[id]/word" options={{ ...header, title: t('Upload from Word') }} />

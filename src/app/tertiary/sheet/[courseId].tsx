@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native'
+import { Alert, FlatList, Platform, Pressable, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Ionicons } from '@expo/vector-icons'
@@ -8,7 +9,7 @@ import { errorText } from '@/core/api'
 import { useAuth } from '@/core/auth'
 import { confirm } from '@/core/confirm'
 import { NoteDialog } from '@/core/note-dialog'
-import { Badge, Button, Card, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { Badge, Button, Card, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
 import { SHEET_STATUS, gradeFor, useSheet, useTertiaryAction } from '@/features/tertiary/api'
 import type { Sheet } from '@/features/tertiary/api'
@@ -41,6 +42,8 @@ export default function TertiarySheetScreen() {
 
 function SheetEditor({ data }: { data: Sheet }) {
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(4))
   const { session } = useAuth()
   const path = `/sheets/${data.course.id}/${data.semester.id}`
   const draftKey = `schola:tertiary-draft:v1:${session?.user.id ?? 'me'}:${data.course.id}:${data.semester.id}`
@@ -248,7 +251,7 @@ function SheetEditor({ data }: { data: Sheet }) {
   )
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
       <Stack.Screen options={{ title: data.course.code }} />
       <FlatList
         data={rows}
@@ -325,7 +328,7 @@ function SheetEditor({ data }: { data: Sheet }) {
       />
 
       {data.canEdit || data.canSubmit || data.canApprove || data.canReopen ? (
-        <View style={{ padding: space(3), paddingBottom: space(6), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
+        <View style={{ padding: space(3), paddingBottom: bottomSpace, backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
           {data.canEdit && dirty ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
               <Ionicons name="phone-portrait-outline" size={14} color={c.muted} />

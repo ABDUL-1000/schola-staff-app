@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { Button, Txt, useColors } from './ui'
 import { rtlStyle } from './rtl'
 import { fonts, radius, space } from './theme'
@@ -37,7 +38,7 @@ export function NoteDialog({
   return (
     <Modal transparent visible={open} animationType="fade" onRequestClose={close} statusBarTranslucent>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} onPress={close} accessibilityLabel={tr('Close')} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'center', padding: space(5) }} pointerEvents="box-none">
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1, justifyContent: 'center', padding: space(5) }} pointerEvents="box-none">
         <View style={{ backgroundColor: c.card, borderRadius: radius.lg, padding: space(5), gap: space(3) }}>
           <Txt variant="title">{title}</Txt>
           {message ? <Txt tone="muted">{message}</Txt> : null}

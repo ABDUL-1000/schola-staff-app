@@ -7,6 +7,7 @@ import { radius, space } from '@/core/theme'
 import { useSalaryAccount } from '@/features/pay/api'
 import { useProfile } from '@/features/profile/api'
 import { isBursar } from '@/features/fees/api'
+import { isExamOfficer } from '@/features/review/api'
 import { useTeaching } from '@/features/grading/api'
 import { useIsTertiary } from '@/features/tertiary/api'
 import { useTranslation } from 'react-i18next'
@@ -47,9 +48,16 @@ export default function MoreScreen() {
 
       {teachesClasses ? (
         <Group title={t('Teaching')}>
-          <Item icon="game-controller-outline" label={t('Quizzes (CBT)')} hint={t('Set quizzes students take in the Practice Arena')} to="/quizzes" />
+          <Item icon="desktop-outline" label={t('CBT tests, exams & quizzes')} hint={t('Set CBT, mark theory answers, allow make-ups')} to="/quizzes" />
+          <Item icon="document-text-outline" label={t('Question papers')} hint={t('Written test and exam papers for approval')} to="/papers" />
           <Item icon="library-outline" label={t('Curriculum')} hint={t('Scheme of work, week by week')} to="/curriculum" />
           <Item icon="school-outline" label={t('Past questions')} hint={t('WAEC, NECO and JAMB questions with answers')} to="/past-questions" />
+        </Group>
+      ) : null}
+
+      {isExamOfficer(p) ? (
+        <Group title={t('Exam officer')}>
+          <Item icon="shield-checkmark-outline" label={t('Exam review')} hint={t('Approve or return question papers and CBT')} to="/review" />
         </Group>
       ) : null}
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Alert, Pressable, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
@@ -7,7 +8,7 @@ import { api, errorText } from '@/core/api'
 import { confirm } from '@/core/confirm'
 import { DateField, dayKey, shortDate } from '@/core/date-field'
 import { SelectField } from '@/core/picker'
-import { Badge, Button, Card, Field, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { Badge, Button, Card, Field, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { PAYMENT_METHODS, formatAmountInput, methodLabel, money, parseAmount, statusOf, useStatement } from '@/features/fees/api'
 import type { Statement } from '@/features/fees/api'
@@ -19,6 +20,8 @@ type Tab = 'pay' | 'adjust'
 export default function StudentFeesScreen() {
   const { studentId, termId } = useLocalSearchParams<{ studentId: string; termId?: string }>()
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(10))
   const qc = useQueryClient()
   const q = useStatement(studentId, termId)
   const [tab, setTab] = useState<Tab>('pay')
@@ -38,9 +41,9 @@ export default function StudentFeesScreen() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['fees'] })
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
       <Stack.Screen options={{ title: d.student.fullname }} />
-      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: bottomSpace }} keyboardShouldPersistTaps="handled">
         <Txt tone="muted">
           {d.student.class?.name ?? 'No class'} · {d.term.name} {d.term.session?.name ?? ''}
         </Txt>

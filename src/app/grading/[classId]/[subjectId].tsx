@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native'
+import { Alert, Platform, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
@@ -10,7 +11,7 @@ import { getCached } from '@/core/offline-cache'
 import { enqueue, useOfflineQueue } from '@/core/offline-queue'
 import { useAuth } from '@/core/auth'
 import { shortDate } from '@/core/date-field'
-import { Badge, Button, Card, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { Badge, Button, Card, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
 import { CA_FIELD, EMPTY, savedScores, sheetPath, sheetRules } from '@/features/grading/api'
 import type { Gradebook, ScoreRow, Scores } from '@/features/grading/api'
@@ -25,6 +26,8 @@ const NUM_KEYBOARD = Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decima
 export default function ScoreSheetScreen() {
   const { classId, subjectId, termId, title } = useLocalSearchParams<{ classId: string; subjectId: string; termId: string; title?: string }>()
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(4))
   const qc = useQueryClient()
   const { session } = useAuth()
   const path = sheetPath(termId, classId, subjectId)
@@ -171,7 +174,7 @@ export default function ScoreSheetScreen() {
     )
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
       <Stack.Screen options={{ title: title || 'Score sheet' }} />
       <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexWrap: 'wrap' }}>
@@ -289,7 +292,7 @@ export default function ScoreSheetScreen() {
       </ScrollView>
 
       {!locked && gb.students.length > 0 ? (
-        <View style={{ padding: space(3), paddingBottom: space(6), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
+        <View style={{ padding: space(3), paddingBottom: bottomSpace, backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
           {waiting && !edits ? <Notice tone="primary" text={tr('Saved on this phone. They\'ll be sent to the school when you\'re back online.')} /> : null}
           {draft.status !== 'idle' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>

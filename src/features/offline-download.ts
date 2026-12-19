@@ -5,6 +5,7 @@ import NetInfo from '@react-native-community/netinfo'
 import { getCached } from '@/core/offline-cache'
 import { sheetPath } from '@/features/grading/api'
 import { dayKey, loadRegister } from '@/features/register'
+import { CALENDAR_PATH } from '@/features/attendance-calendar'
 
 /**
  * Saves what a teacher needs without internet as soon as they're online, so they don't
@@ -109,6 +110,8 @@ export async function downloadForOffline() {
       safe(getCached<StaffClasses>('/staff/classes')),
       safe(getCached<FormClass[]>('/staff/form-class')),
       safe(getCached('/staff/timetable')),
+      // Register settings and holidays, so the register blocks closed days offline.
+      safe(getCached(CALENDAR_PATH)),
     ])
 
     // Registers: only the teacher's own form classes (admins get every class in the list).

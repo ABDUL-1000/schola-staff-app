@@ -6,10 +6,17 @@ import { api, get, post } from '@/core/api'
 // ---------- quizzes ----------
 
 export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED'
+export type ExamKind = 'QUIZ' | 'TEST' | 'FINAL'
+/** What teachers call each kind. FINAL is the end-of-term exam. */
+export const KIND_LABEL: Record<ExamKind, string> = { QUIZ: 'Quiz', TEST: 'Test', FINAL: 'Exam' }
+export const kindOf = (t: string | null | undefined): ExamKind => (t === 'TEST' || t === 'FINAL' ? t : 'QUIZ')
+export const CA_LABEL: Record<string, string> = { CA1: '1st CA', CA2: '2nd CA', CA3: '3rd CA' }
+
 export interface QuizSummary {
   id: string
   title: string
   type: 'TEST' | 'QUIZ' | 'FINAL' | null
+  caSlot?: string | null
   status: ExamStatus
   isVerified: boolean
   reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | string
@@ -61,10 +68,10 @@ export interface QuizDetail extends Omit<QuizSummary, 'class' | 'subject' | '_co
 
 /** One question to add (same shape the AI and the web's "save questions" use). */
 export interface NewQuestion {
-  type: 'OBJECTIVE'
+  type: 'OBJECTIVE' | 'THEORY'
   text: string
   options: string[]
-  /** The exact text of the right option. */
+  /** The exact text of the right option (objective), or the marking guide (theory). */
   answer: string
   explanation?: string
   marks: number
@@ -83,7 +90,7 @@ export function quizState(q: Pick<QuizSummary, 'status' | 'isVerified' | 'review
 export const useMyQuizzes = () =>
   useQuery({
     queryKey: ['quizzes'],
-    queryFn: () => get<{ exams: QuizSummary[] }>('/staff/exam', { type: 'QUIZ', limit: 100 }),
+    queryFn: () => get<{ exams: QuizSummary[] }>('/staff/exam', { limit: 100 }),
   })
 
 export const useQuiz = (id: string) =>
@@ -104,8 +111,17 @@ export function useQuizAction<B = void, R = unknown>(fn: (b: B) => Promise<R>) {
   })
 }
 
-export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string }) =>
-  post<{ exam: { id: string } }>('/staff/exam/create', { ...b, type: 'QUIZ' })
+export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string; type?: ExamKind; caSlot?: string }) =>
+  post<{ exam: { id: string } }>('/staff/exam/create', { ...b, type: b.type ?? 'QUIZ', caSlot: b.type === 'TEST' ? b.caSlot : undefined })
+
+/** The school's score columns for a subject in a class (CA1, CA2, CA3, exam) with their marks. */
+export const useAssessmentLayout = (classId?: string, subjectId?: string) =>
+  useQuery({
+    queryKey: ['assessment-layout', classId, subjectId],
+    queryFn: () => get<{ columns: { slot: string; name: string; maxScore: number }[] }>('/staff/grading/assessment-layout', { classId, subjectId }),
+    enabled: !!classId && !!subjectId,
+    staleTime: 10 * 60_000,
+  })
 
 /** Add questions to a draft quiz. Older servers only had the AI route for this. */
 export const addQuestions = async (examId: string, questions: NewQuestion[], sectionTitle?: string) => {
@@ -357,3 +373,66 @@ export const useQuizResults = (id: string, enabled = true) =>
 /** One student's answers, marked. */
 export const useQuizAttempt = (id: string, attemptId: string) =>
   useQuery({ queryKey: ['quiz', id, 'attempt', attemptId], queryFn: () => get<QuizAttemptReview>(`/staff/exam/${id}/results/${attemptId}`), enabled: !!id && !!attemptId })
+
+// ---------- who sat it (make-ups and retakes) ----------
+
+export type SitStatus = 'ABSENT' | 'WRITING' | 'WROTE'
+export interface Sitting {
+  exam: { id: string; title: string; status: ExamStatus; className: string; totalScore: number | string }
+  summary: { students: number; wrote: number; writing: number; absent: number; makeups: number }
+  students: {
+    studentId: string
+    fullname: string
+    regNumber: string | null
+    status: SitStatus
+    score: number | string | null
+    submittedAt: string | null
+    offline?: boolean
+    makeup: { kind: 'MAKEUP' | 'RETAKE'; reason: string | null; previousScore: number | string | null; grantedBy: string | null; at: string } | null
+  }[]
+}
+export const useSitting = (id: string) => useQuery({ queryKey: ['quiz', id, 'sitting'], queryFn: () => get<Sitting>(`/staff/exam/${id}/sitting`), enabled: !!id })
+export const allowMakeup = (id: string, b: { kind: 'MAKEUP' | 'RETAKE'; studentIds: string[]; reason?: string }) => post<Sitting>(`/staff/exam/${id}/makeups`, b)
+export const cancelMakeup = async (id: string, studentId: string) => (await api.delete(`/staff/exam/${id}/makeups/${studentId}`)).data
+
+// ---------- marking written answers ----------
+
+export interface MarkingQuestion {
+  id: string
+  text: string
+  explanation: string | null
+  questionType: string
+  allocatedScore: string | number
+  orderIndex: number
+  options: { id: string; text: string; isCorrect: boolean; orderIndex: number; imageUrl?: string | null }[]
+  attachments?: { fileUrl: string; mimeType?: string | null }[]
+}
+export interface MarkingAnswer {
+  id: string
+  questionId: string
+  answerText: string | null
+  manualScore: string | number | null
+  autoScore: string | number | null
+  teacherRemark: string | null
+  selectedOption?: { id: string; text: string } | null
+  files?: { fileUrl: string; fileName?: string | null; mimeType?: string | null }[]
+}
+export interface MarkingAttempt {
+  id: string
+  objectiveScore?: string | number | null
+  theoryScore?: string | number | null
+  student: { id: string; fullname: string; regNumber: string | null }
+  exam: { id: string; title: string; totalScore: string | number; sections: { id: string; title: string; orderIndex: number; questions: MarkingQuestion[] }[] }
+  answers: MarkingAnswer[]
+}
+/** Questions the teacher marks by hand: anything that isn't multiple choice or true/false. */
+export const isManual = (type: string) => type !== 'MULTIPLE_CHOICE' && type !== 'TRUE_FALSE'
+export const useMarkingAttempt = (attemptId: string) =>
+  useQuery({
+    queryKey: ['quiz', 'marking', attemptId],
+    queryFn: async () => (await get<{ attempt: MarkingAttempt }>(`/staff/exam/attempts/${attemptId}`)).attempt,
+    enabled: !!attemptId,
+  })
+/** Save marks; answerId may be the question id for a question the student left blank. */
+export const gradeAttempt = async (attemptId: string, grades: { answerId: string; score: number; remark?: string }[]) =>
+  (await api.patch(`/staff/exam/attempts/${attemptId}/grade`, { grades })).data

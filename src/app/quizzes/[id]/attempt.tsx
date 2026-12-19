@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
 import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
@@ -52,7 +52,14 @@ export default function QuizAttemptScreen() {
             </View>
           ) : null}
         </View>
-        {d.needsMarking ? <Notice tone="warning" text={tr('Written answers still need marking on the web portal.')} /> : null}
+        {d.needsMarking ? <Notice tone="warning" text={tr('Written answers still need marking.')} /> : null}
+        {d.questions.length > objective ? (
+          <Button
+            title={d.needsMarking ? tr('Mark written answers') : tr('Change marks')}
+            variant={d.needsMarking ? 'primary' : 'outline'}
+            onPress={() => router.push({ pathname: '/quizzes/[id]/mark', params: { id, attemptId } })}
+          />
+        ) : null}
       </Card>
 
       {d.questions.map((q) => {

@@ -14,10 +14,14 @@ import { DiagramSheet } from '@/features/diagram/diagram-sheet'
 import { tr } from '@/core/i18n'
 const MAX_PICTURES = 6
 
-/** Type one objective question: 2–5 options, tap the right one. Equations, diagrams and pictures can go in. */
+type Kind = 'OBJECTIVE' | 'THEORY'
+const KIND_LABEL: Record<Kind, string> = { OBJECTIVE: 'Objective', THEORY: 'Theory' }
+
+/** Type one question. Objective: 2–5 options, tap the right one. Theory: students write the answer; you mark it. Equations, diagrams and pictures can go in. */
 export default function WriteQuestionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const c = useColors()
+  const [kind, setKind] = useState<Kind>('OBJECTIVE')
   const [text, setText] = useState('')
   const [options, setOptions] = useState(['', '', '', ''])
   const [right, setRight] = useState(-1)
@@ -28,15 +32,26 @@ export default function WriteQuestionScreen() {
   const [photoBusy, setPhotoBusy] = useState(false)
   const save = useQuizAction((another: boolean) =>
     addQuestions(id, [
-      {
-        type: 'OBJECTIVE',
-        text: text.trim(),
-        options: options.map((o) => o.trim()).filter(Boolean),
-        answer: options[right].trim(),
-        explanation: explanation.trim() || undefined,
-        marks,
-        images: images.length ? images : undefined,
-      },
+      kind === 'THEORY'
+        ? {
+            type: 'THEORY',
+            text: text.trim(),
+            options: [],
+            // The marking guide is kept as the explanation: you see it while marking; students see it once results are out.
+            answer: explanation.trim(),
+            explanation: explanation.trim() || undefined,
+            marks,
+            images: images.length ? images : undefined,
+          }
+        : {
+            type: 'OBJECTIVE',
+            text: text.trim(),
+            options: options.map((o) => o.trim()).filter(Boolean),
+            answer: options[right].trim(),
+            explanation: explanation.trim() || undefined,
+            marks,
+            images: images.length ? images : undefined,
+          },
     ]).then(() => another),
   )
 
@@ -70,6 +85,18 @@ export default function WriteQuestionScreen() {
   const submit = async (another: boolean) => {
     const filled = options.map((o) => o.trim())
     if (!text.trim()) return Alert.alert(tr('Type the question'))
+    if (kind === 'THEORY') {
+      try {
+        await save.mutateAsync(another)
+        if (another) {
+          reset()
+          Alert.alert(tr('Question added'), tr('Write the next one.'))
+        } else router.back()
+      } catch (e) {
+        Alert.alert(tr('Couldn\'t add the question'), errorText(e))
+      }
+      return
+    }
     if (filled.filter(Boolean).length < 2) return Alert.alert(tr('Add at least two options'))
     if (right < 0 || !filled[right]) return Alert.alert(tr('Tap the correct option'), tr('Tap the circle next to the right answer.'))
     if (new Set(filled.filter(Boolean).map((o) => o.toLowerCase())).size !== filled.filter(Boolean).length) return Alert.alert(tr('Two options are the same'))
@@ -86,6 +113,21 @@ export default function WriteQuestionScreen() {
 
   return (
     <Screen edges={['bottom']}>
+      <Card>
+        <Chips
+          options={['OBJECTIVE', 'THEORY'] as Kind[]}
+          value={kind}
+          onChange={(k) => {
+            setKind(k)
+            setMarks(k === 'THEORY' ? 5 : 1)
+          }}
+          label={(k) => tr(KIND_LABEL[k])}
+          wrap
+        />
+        <Txt variant="small" tone="muted">
+          {kind === 'THEORY' ? tr('Students type their answer. You mark it after they submit.') : tr('Students pick one option. It is marked for you.')}
+        </Txt>
+      </Card>
       <Card>
         <MathInput
           label={tr('Question')}
@@ -117,6 +159,7 @@ export default function WriteQuestionScreen() {
           </View>
         ) : null}
       </Card>
+      {kind === 'OBJECTIVE' ? (
       <Card>
         <Txt variant="small" weight="medium" tone="muted">
           {tr('Options (tap the circle for the right answer)')}
@@ -145,12 +188,19 @@ export default function WriteQuestionScreen() {
         ))}
         {options.length < 5 ? <Button title={tr('Add option')} variant="ghost" onPress={() => setOptions((p) => [...p, ''])} /> : null}
       </Card>
+      ) : null}
       <Card>
-        <MathInput label={tr('Explanation (optional, students see it after)')} value={explanation} onChangeText={setExplanation} multiline maxLength={4000} />
+        <MathInput
+          label={kind === 'THEORY' ? tr('Marking guide (optional, students see it after results)') : tr('Explanation (optional, students see it after)')}
+          value={explanation}
+          onChangeText={setExplanation}
+          multiline
+          maxLength={4000}
+        />
         <Txt variant="small" weight="medium" tone="muted">
           {tr('Marks')}
         </Txt>
-        <Chips options={[1, 2, 3, 5]} value={marks} onChange={setMarks} />
+        <Chips options={kind === 'THEORY' ? [2, 3, 4, 5, 6, 8, 10, 15, 20] : [1, 2, 3, 5]} value={marks} onChange={setMarks} />
       </Card>
       <Button title={tr('Save and write another')} variant="outline" loading={save.isPending && save.variables === true} onPress={() => void submit(true)} />
       <Button title={tr('Save')} loading={save.isPending && save.variables === false} onPress={() => void submit(false)} />

@@ -9,7 +9,8 @@ import type { Status } from '@/features/register'
 import { enqueue } from '@/core/offline-queue'
 import { useAuth } from '@/core/auth'
 import { timeProof } from '@/features/offline-clock'
-import { Button, Notice, Txt, useColors } from '@/core/ui'
+import { closedReason, useAttendanceCalendar } from '@/features/attendance-calendar'
+import { Button, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { fonts, radius, size, space } from '@/core/theme'
 
 import { tr } from '@/core/i18n'
@@ -24,6 +25,8 @@ const STATUSES: { key: Status; short: string }[] = [
 export default function RegisterScreen() {
   const { classId, name } = useLocalSearchParams<{ classId: string; name?: string }>()
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(4))
   const qc = useQueryClient()
   const { session } = useAuth()
   const net = useNetInfo()
@@ -38,10 +41,18 @@ export default function RegisterScreen() {
     ]
   })
   const [date, setDate] = useState(days[0].key)
+  // Schools that mark twice a day have a morning and an afternoon register.
+  const cal = useAttendanceCalendar()
+  const twice = cal.data?.sessionsPerDay === 2
+  const [periodPick, setPeriod] = useState(1)
+  const period = twice ? periodPick : 1
+  // No register on weekends or holidays (known offline too, from the download).
+  const closed = closedReason(cal.data, date)
   const register = useQuery({
-    queryKey: ['register', classId, date],
+    queryKey: ['register', classId, date, period],
     // Offline: the class list kept on this phone (also saved by the download at sign-in).
-    queryFn: () => loadRegister(classId, date),
+    queryFn: () => loadRegister(classId, date, period),
+    enabled: !closed,
   })
 
   // Marks: what's saved for the day (everyone present by default), plus the teacher's changes.
@@ -53,15 +64,15 @@ export default function RegisterScreen() {
   const [message, setMessage] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null)
   const rows = register.data?.rows ?? []
   const counts = STATUSES.map((s) => ({ ...s, n: Object.values(marks).filter((m) => m === s.key).length }))
-  const dayLabel = days.find((d) => d.key === date)?.label ?? date
+  const dayLabel = `${days.find((d) => d.key === date)?.label ?? date}${twice ? (period === 1 ? ', morning' : ', afternoon') : ''}`
 
   const save = async () => {
-    const body = { date, attendanceData: rows.map((r) => ({ studentId: r.student.id, status: marks[r.student.id] ?? 'PRESENT' })) }
+    const body = { date, period, attendanceData: rows.map((r) => ({ studentId: r.student.id, status: marks[r.student.id] ?? 'PRESENT' })) }
     const url = `/staff/attendance/class/${classId}/bulk`
     const queueIt = async () => {
       // Proof of when it was taken, so it isn't locked if it can only be sent days later.
       const proof = await timeProof(session?.user.id ?? '')
-      await enqueue({ key: `register:${classId}:${date}`, label: `${name ?? 'Class'} register (${dayLabel})`, method: 'post', url, body: { ...body, ...proof } })
+      await enqueue({ key: `register:${classId}:${date}:${period}`, label: `${name ?? 'Class'} register (${dayLabel})`, method: 'post', url, body: { ...body, ...proof } })
       setMessage({ tone: 'warning', text: "You're offline. The register is saved on this phone and will be sent when you're back online." })
     }
     setSaving(true)
@@ -93,11 +104,32 @@ export default function RegisterScreen() {
                 setEdits({})
               }} style={{ paddingHorizontal: space(4), paddingVertical: space(2), borderRadius: radius.pill, backgroundColor: date === d.key ? c.primary : c.card }}>
               <Txt weight="medium" style={{ color: date === d.key ? c.white : c.text }}>
-                {d.label}
+                {tr(d.label)}
               </Txt>
             </Pressable>
           ))}
         </View>
+        {twice ? (
+          <View style={{ flexDirection: 'row', gap: space(2) }}>
+            {[1, 2].map((p) => (
+              <Pressable
+                key={p}
+                onPress={() => {
+                  setPeriod(p)
+                  setEdits({})
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: period === p }}
+                style={{ paddingHorizontal: space(4), paddingVertical: space(2), borderRadius: radius.pill, borderWidth: 1, borderColor: period === p ? c.primary : c.border, backgroundColor: period === p ? c.primarySoft : c.card }}
+              >
+                <Txt weight="medium" style={{ color: period === p ? c.primary : c.text }}>
+                  {p === 1 ? tr('Morning') : tr('Afternoon')}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {closed ? <Notice tone="primary" text={tr('School is closed on this day ({{reason}}). There’s no register to take.', { reason: tr(closed) })} /> : null}
         {offline && <Notice text={tr('You\'re offline. Changes will be saved on this phone and sent later.')} />}
         {register.data?.cached && <Notice tone="primary" text={tr('Showing the class list saved on this phone. Earlier marks for this day aren\'t shown.')} />}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -112,7 +144,9 @@ export default function RegisterScreen() {
         </View>
       </View>
 
-      {register.isLoading ? (
+      {closed ? (
+        <View style={{ flex: 1 }} />
+      ) : register.isLoading ? (
         <Txt tone="muted" style={{ textAlign: 'center', marginTop: space(10) }}>
           {tr('Loading the class…')}
         </Txt>
@@ -159,9 +193,9 @@ export default function RegisterScreen() {
         />
       )}
 
-      <View style={{ padding: space(4), gap: space(2), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border }}>
+      <View style={{ padding: space(4), paddingBottom: bottomSpace, gap: space(2), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border }}>
         {message && <Notice tone={message.tone} text={message.text} />}
-        <Button title={offline ? tr('Save on this phone') : tr('Save register')} onPress={() => void save()} loading={saving} disabled={!rows.length} />
+        <Button title={offline ? tr('Save on this phone') : tr('Save register')} onPress={() => void save()} loading={saving} disabled={!rows.length || !!closed} />
       </View>
     </View>
   )

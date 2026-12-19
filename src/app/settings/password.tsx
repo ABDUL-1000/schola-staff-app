@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
+import { Alert, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { router } from 'expo-router'
 import { api, errorText } from '@/core/api'
-import { Button, Card, PasswordField, Txt, useColors } from '@/core/ui'
+import { Button, Card, PasswordField, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 
 import { tr } from '@/core/i18n'
@@ -23,6 +24,8 @@ function strength(pw: string) {
 /** Change the password used to sign in. */
 export default function PasswordScreen() {
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(10))
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -46,8 +49,8 @@ export default function PasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: bottomSpace }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: space(3) }}>
           <Txt tone="muted">{tr('Use at least 8 characters. A mix of letters, numbers and symbols is stronger.')}</Txt>
           <PasswordField label={tr('Current password')} value={current} onChangeText={setCurrent} autoComplete="current-password" textContentType="password" />

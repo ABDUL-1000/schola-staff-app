@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { api, errorText } from '@/core/api'
 import { sharePdf } from '@/core/pdf'
-import { Badge, Button, Card, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { Badge, Button, Card, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
 import { DEFAULT_AFFECTIVE, DEFAULT_PSYCHOMOTOR, RATING_LABEL, isLocked, num, ordinal, reportCardHtml, useReportCard, useReportSheets } from '@/features/results/api'
 import { rtlStyle } from '@/core/rtl'
@@ -16,6 +17,8 @@ import { tr } from '@/core/i18n'
 export default function StudentResultScreen() {
   const { classId, studentId, termId, sheetId, title } = useLocalSearchParams<{ classId: string; studentId: string; termId: string; sheetId: string; title?: string }>()
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(10))
   const qc = useQueryClient()
   const card = useReportCard(classId, studentId, termId)
   const sheets = useReportSheets(termId, classId)
@@ -63,9 +66,9 @@ export default function StudentResultScreen() {
 
   const rs = rc?.reportSheet
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
       <Stack.Screen options={{ title: title || 'Report card' }} />
-      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: bottomSpace }} keyboardShouldPersistTaps="handled">
         {card.isError ? <Notice tone="danger" text={errorText(card.error, "Couldn't load the report card")} /> : null}
 
         {rc ? (

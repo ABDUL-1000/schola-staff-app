@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, View } from 'react-native'
+import { View } from 'react-native'
 import { useAuth } from '@/core/auth'
 import { errorText } from '@/core/api'
 import { Button, Card, Field, Notice, PasswordField, Screen, Txt } from '@/core/ui'
@@ -33,7 +33,6 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']}>
         <View style={{ alignItems: 'center', gap: space(2), marginTop: space(16), marginBottom: space(6) }}>
           <Logo height={52} />
@@ -52,6 +51,5 @@ export default function SignIn() {
           {tr('Forgot your password? Reset it from the staff portal on the web.')}
         </Txt>
       </Screen>
-    </KeyboardAvoidingView>
   )
 }

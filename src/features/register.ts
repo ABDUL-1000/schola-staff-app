@@ -16,10 +16,10 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
 export const REGISTER_CACHE = 'schola.register.'
 
 /** Fetch the register and keep the class list on the phone; offline, use the kept class list. */
-export async function loadRegister(classId: string, date: string): Promise<{ rows: Row[]; cached: boolean }> {
+export async function loadRegister(classId: string, date: string, period = 1): Promise<{ rows: Row[]; cached: boolean }> {
   const key = REGISTER_CACHE + classId
   try {
-    const rows = await get<Row[]>(`/staff/attendance/class/${classId}/records`, { date })
+    const rows = await get<Row[]>(`/staff/attendance/class/${classId}/records`, { date, period })
     await AsyncStorage.setItem(key, JSON.stringify(rows.map((r) => ({ student: r.student, attendance: null })))).catch(() => undefined)
     return { rows, cached: false }
   } catch (e) {

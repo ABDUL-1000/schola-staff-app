@@ -42,14 +42,14 @@ export default function QuizResultsScreen() {
           <Stat label={tr('Lowest')} value={fmt(stats.lowest)} />
           {stats.passed != null ? <Stat label={tr('Passed')} value={`${stats.passed} / ${stats.taken}`} /> : null}
         </View>
-        {stats.needsMarking ? <Notice tone="warning" text={tr('{{needsMarking}} still need written answers marked. Mark them on the web portal.', { needsMarking: stats.needsMarking })} /> : null}
-        {!exam.resultsReleased ? <Notice tone="primary" text={tr('Students can\'t see their scores yet. Release results on the quiz page when you\'re ready.')} /> : null}
+        {stats.needsMarking ? <Notice tone="warning" text={tr('{{needsMarking}} still need written answers marked. Tap a student marked “To mark”.', { needsMarking: stats.needsMarking })} /> : null}
+        {!exam.resultsReleased ? <Notice tone="primary" text={tr('Students can\'t see their scores yet. Release results when you\'re ready.')} /> : null}
       </Card>
 
       <Txt variant="title">{tr('Scores ({{length}})', { length: taken.length })}</Txt>
       {!taken.length ? <Empty title={tr('No one has taken it yet')} text={tr('Scores appear here as students finish.')} icon={<Ionicons name="hourglass-outline" size={28} color={c.muted} />} /> : null}
       {taken.map((t, i) => (
-        <Card key={t.attemptId} onPress={() => router.push({ pathname: '/quizzes/[id]/attempt', params: { id, attemptId: t.attemptId } })}>
+        <Card key={t.attemptId} onPress={() => router.push({ pathname: t.needsMarking ? '/quizzes/[id]/mark' : '/quizzes/[id]/attempt', params: { id, attemptId: t.attemptId } })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
             <View style={{ width: 32, height: 32, borderRadius: radius.md, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Txt variant="small" weight="semibold" tone="primary">

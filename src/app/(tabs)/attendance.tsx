@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
@@ -119,6 +119,18 @@ function ClassRow({ cl }: { cl: FormClass }) {
             {tr('{{value}} students{{value2}}', { value: cl._count?.students ?? 0, value2: cl.isMine === false && cl.formMaster ? ` · ${cl.formMaster}` : '' })}
           </Txt>
         </View>
+        <Pressable
+          onPress={() => router.push({ pathname: '/attendance/analysis/[classId]', params: { classId: cl.id, name: cl.name } })}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={tr('Attendance analysis')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space(2), paddingVertical: space(1), borderRadius: 999, backgroundColor: c.primarySoft }}
+        >
+          <Ionicons name="stats-chart-outline" size={14} color={c.primary} />
+          <Txt variant="small" tone="primary" weight="semibold">
+            {tr('Analysis')}
+          </Txt>
+        </Pressable>
         <Ionicons name="chevron-forward" size={18} color={c.muted} />
       </View>
     </Card>

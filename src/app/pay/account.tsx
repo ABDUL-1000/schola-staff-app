@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Alert, Pressable, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { router } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { api, errorText } from '@/core/api'
-import { Button, Field, Notice, PasswordField, Txt, useColors } from '@/core/ui'
+import { Button, Field, Notice, PasswordField, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { OptionSheet } from '@/core/picker'
 import { BANK, useBanks } from '@/features/pay/api'
@@ -17,6 +18,8 @@ import { tr } from '@/core/i18n'
  */
 export default function SalaryAccountScreen() {
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(10))
   const qc = useQueryClient()
   const banks = useBanks()
   const [bank, setBank] = useState<{ name: string; code: string } | null>(null)
@@ -62,8 +65,8 @@ export default function SalaryAccountScreen() {
   const checking = !!key && !result
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4), paddingBottom: bottomSpace }} keyboardShouldPersistTaps="handled">
         <Txt tone="muted">{tr('The account name comes from your bank. Your school approves the account before your salary is paid there.')}</Txt>
 
         <View style={{ gap: space(1.5) }}>

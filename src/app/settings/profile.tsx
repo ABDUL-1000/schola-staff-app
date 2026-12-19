@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Alert, Image, Pressable, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import * as ImagePicker from 'expo-image-picker'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
 import { SelectField } from '@/core/picker'
 import { shortDate } from '@/core/date-field'
-import { Button, Card, Field, Loading, Notice, Txt, useColors } from '@/core/ui'
+import { Button, Card, Field, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { space } from '@/core/theme'
 import { EMPLOYMENT, TITLES, uploadPhoto, useProfile, useSaveProfile } from '@/features/profile/api'
 import type { Profile } from '@/features/profile/api'
@@ -31,6 +32,8 @@ export default function ProfileSettingsScreen() {
 
 function ProfileForm({ p }: { p: Profile }) {
   const c = useColors()
+  // Room for the phone's buttons under the last thing (none while the keyboard is up).
+  const bottomSpace = useBottomSpace(space(10))
   const save = useSaveProfile()
   const [title, setTitle] = useState(p.title ?? NONE)
   const [gender, setGender] = useState(p.gender ?? NONE)
@@ -89,8 +92,8 @@ function ProfileForm({ p }: { p: Profile }) {
   const employment = [p.contract?.employmentType ? EMPLOYMENT[p.contract.employmentType] : null, p.contract?.startDate ? `since ${shortDate(p.contract.startDate)}` : null].filter(Boolean).join(', ')
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
-      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior="padding" automaticOffset>
+      <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3), paddingBottom: bottomSpace }} keyboardShouldPersistTaps="handled">
         <Card style={{ alignItems: 'center', gap: space(2) }}>
           <Pressable onPress={() => void pickPhoto()} disabled={photoBusy} accessibilityRole="button" accessibilityLabel={tr('Change photo')}>
             {p.profileImage ? (

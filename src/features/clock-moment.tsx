@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Button, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 /**
  * The moment after clocking in or out: a short, friendly card that springs up.
  * Clock in: a welcome for the day. Clock out: thanks, time worked, see you tomorrow.
@@ -115,7 +116,7 @@ export function ClockMomentSheet({ moment, onClose }: { moment: ClockMoment | nu
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={close}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', opacity: fade }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={tr('Close')} />
       </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
         <Animated.View
@@ -192,7 +193,7 @@ export function ClockMomentSheet({ moment, onClose }: { moment: ClockMoment | nu
           </Animated.View>
 
           <Animated.View style={[{ alignSelf: 'stretch', marginTop: space(2) }, fadeUp(items[2])]}>
-            <Button title={out ? 'Goodbye for now' : "Let's go"} onPress={close} />
+            <Button title={out ? tr('Goodbye for now') : tr('Let\'s go')} onPress={close} />
           </Animated.View>
         </Animated.View>
       </View>

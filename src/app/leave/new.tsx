@@ -7,8 +7,10 @@ import { DateField, dayKey } from '@/core/date-field'
 import { SelectField } from '@/core/picker'
 import { Button, Card, Txt, useColors } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
+import { rtlStyle } from '@/core/rtl'
 import { LEAVE_TYPES } from '@/features/leave'
 
+import { tr } from '@/core/i18n'
 /** Ask the school for leave. */
 export default function NewLeaveScreen() {
   const c = useColors()
@@ -26,10 +28,10 @@ export default function NewLeaveScreen() {
     try {
       await api.post('/staff/hr/leave-requests', { leaveType, startDate: start, endDate: end, reason: reason.trim() })
       await qc.invalidateQueries({ queryKey: ['leave'] })
-      Alert.alert('Request sent', 'The school will review it. You’ll be notified of the answer.')
+      Alert.alert(tr('Request sent'), tr('The school will review it. You’ll be notified of the answer.'))
       router.back()
     } catch (e) {
-      Alert.alert("Couldn't send the request", errorText(e))
+      Alert.alert(tr('Couldn\'t send the request'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -39,10 +41,10 @@ export default function NewLeaveScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
       <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: space(3) }}>
-          <SelectField label="Type of leave" value={leaveType} onChange={setLeaveType} options={LEAVE_TYPES} />
+          <SelectField label={tr('Type of leave')} value={leaveType} onChange={setLeaveType} options={LEAVE_TYPES} />
           <View style={{ flexDirection: 'row', gap: space(3) }}>
             <DateField
-              label="From"
+              label={tr('From')}
               value={start}
               min={dayKey(new Date())}
               onChange={(v) => {
@@ -50,23 +52,23 @@ export default function NewLeaveScreen() {
                 if (end && end < v) setEnd(null)
               }}
             />
-            <DateField label="To" value={end} min={start ?? dayKey(new Date())} onChange={setEnd} />
+            <DateField label={tr('To')} value={end} min={start ?? dayKey(new Date())} onChange={setEnd} />
           </View>
           <View style={{ gap: space(1.5) }}>
             <Txt variant="small" weight="medium" tone="muted">
-              Reason
+              {tr('Reason')}
             </Txt>
             <TextInput
               value={reason}
               onChangeText={setReason}
               multiline
-              placeholder="Briefly explain the reason…"
+              placeholder={tr('Briefly explain the reason…')}
               placeholderTextColor={c.muted}
-              style={{ minHeight: 110, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }}
+              style={[{ minHeight: 110, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }, rtlStyle(reason)]}
             />
           </View>
         </Card>
-        <Button title="Send request" loading={busy} disabled={!ready} onPress={() => void submit()} />
+        <Button title={tr('Send request')} loading={busy} disabled={!ready} onPress={() => void submit()} />
       </ScrollView>
     </KeyboardAvoidingView>
   )

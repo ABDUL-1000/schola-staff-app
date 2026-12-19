@@ -8,6 +8,7 @@ import { radius, space } from '@/core/theme'
 import { accentOf, initials, letterHtml, longDate, useAppointmentLetter } from '@/features/letter/letter'
 import type { LetterContent } from '@/features/letter/letter'
 
+import { tr } from '@/core/i18n'
 /** The appointment letter the school sent: read it, download it, print it. */
 export default function AppointmentLetterScreen() {
   const c = useColors()
@@ -19,7 +20,7 @@ export default function AppointmentLetterScreen() {
     return (
       <Screen edges={['bottom']}>
         <Notice tone="danger" text={errorText(q.error, "Couldn't load your letter")} />
-        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
       </Screen>
     )
   const letter = q.data?.letter
@@ -28,8 +29,8 @@ export default function AppointmentLetterScreen() {
       <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
         <Empty
           icon={<Ionicons name="mail-open-outline" size={36} color={c.muted} />}
-          title="No appointment letter yet"
-          text="When the school sends your appointment letter, it will be here to read and download. Ask the school office if you were expecting one."
+          title={tr('No appointment letter yet')}
+          text={tr('When the school sends your appointment letter, it will be here to read and download. Ask the school office if you were expecting one.')}
         />
       </Screen>
     )
@@ -38,11 +39,11 @@ export default function AppointmentLetterScreen() {
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <Txt variant="small" tone="muted" style={{ textAlign: 'center' }}>
-        Ref. {letter.content.reference} · Sent {longDate(letter.sentAt)}
+        {tr('Ref. {{reference}} · Sent {{value}}', { reference: letter.content.reference, value: longDate(letter.sentAt) })}
       </Txt>
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         <Button
-          title="Download PDF"
+          title={tr('Download PDF')}
           loading={busy}
           style={{ flex: 1 }}
           icon={<Ionicons name="download-outline" size={18} color={c.white} />}
@@ -52,7 +53,7 @@ export default function AppointmentLetterScreen() {
             setBusy(false)
           }}
         />
-        <Button title="Print" variant="outline" style={{ flex: 1 }} icon={<Ionicons name="print-outline" size={18} color={c.text} />} onPress={() => void printHtml(html)} />
+        <Button title={tr('Print')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="print-outline" size={18} color={c.text} />} onPress={() => void printHtml(html)} />
       </View>
       <Paper c={letter.content} />
     </Screen>
@@ -88,7 +89,7 @@ function Paper({ c }: { c: LetterContent }) {
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Txt style={{ color: grey, fontSize: 11 }}>Ref: {c.reference}</Txt>
+        <Txt style={{ color: grey, fontSize: 11 }}>{tr('Ref: {{reference}}', { reference: c.reference })}</Txt>
         <Txt style={{ color: grey, fontSize: 11 }}>{longDate(c.date)}</Txt>
       </View>
       <View>

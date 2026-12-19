@@ -9,6 +9,7 @@ import { addQuestions, classLevelOf, generateQuestions, useAiStatus, useQuizActi
 import type { GenQuestion } from '@/features/teach/api'
 import { Chips, QuestionView } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 const LEVELS = ['easy', 'medium', 'hard'] as const
 
 /** AI writes objective questions on a curriculum topic; the teacher keeps the ones they like. */
@@ -32,7 +33,7 @@ export default function AiQuestionsScreen() {
   const save = useQuizAction((qs: GenQuestion[]) => addQuestions(p.id, qs.map((q) => ({ ...q, type: 'OBJECTIVE' as const })), topic ? `Objective: ${topic}` : undefined))
 
   const run = async (fresh = false) => {
-    if (!topic.trim()) return Alert.alert('Choose a topic', 'Tap one from the curriculum or type your own.')
+    if (!topic.trim()) return Alert.alert(tr('Choose a topic'), tr('Tap one from the curriculum or type your own.'))
     setBusy(true)
     try {
       const r = await generateQuestions({ classLevel, subject, topic: topic.trim(), difficulty, count, examStyle: examStyle === 'None' ? undefined : examStyle, fresh })
@@ -41,7 +42,7 @@ export default function AiQuestionsScreen() {
       setKeep(new Set(qs.map((_, i) => i)))
       void ai.refetch()
     } catch (e) {
-      Alert.alert("Couldn't generate questions", errorText(e))
+      Alert.alert(tr('Couldn\'t generate questions'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -49,68 +50,68 @@ export default function AiQuestionsScreen() {
 
   const add = async () => {
     const chosen = result?.questions.filter((_, i) => keep.has(i)) ?? []
-    if (!chosen.length) return Alert.alert('Tick the questions to add')
+    if (!chosen.length) return Alert.alert(tr('Tick the questions to add'))
     try {
       await save.mutateAsync(chosen)
-      Alert.alert(`${chosen.length} question${chosen.length === 1 ? '' : 's'} added`, undefined, [{ text: 'OK', onPress: () => router.back() }])
+      Alert.alert(tr('{{length}} question{{value}} added', { length: chosen.length, value: chosen.length === 1 ? '' : 's' }), undefined, [{ text: 'OK', onPress: () => router.back() }])
     } catch (e) {
-      Alert.alert("Couldn't add them", errorText(e))
+      Alert.alert(tr('Couldn\'t add them'), errorText(e))
     }
   }
 
   return (
     <Screen edges={['bottom']}>
-      {ai.data && !ai.data.configured ? <Notice tone="danger" text="AI isn’t set up for your school yet." /> : null}
+      {ai.data && !ai.data.configured ? <Notice tone="danger" text={tr('AI isn’t set up for your school yet.')} /> : null}
       <Card>
         <Txt tone="muted">
           {subject} · {classLevel}
           {ai.data ? ` · ${ai.data.remainingToday} AI requests left today` : ''}
         </Txt>
         <Txt variant="small" weight="medium" tone="muted">
-          Curriculum term
+          {tr('Curriculum term')}
         </Txt>
         <Chips options={[1, 2, 3]} value={term} onChange={setTerm} label={(t) => `Term ${t}`} />
         {topics.length ? (
           <>
             <Txt variant="small" weight="medium" tone="muted">
-              Topics in the scheme of work
+              {tr('Topics in the scheme of work')}
             </Txt>
             <Chips options={topics} value={topic} onChange={setTopic} wrap />
           </>
         ) : scheme.isFetched ? (
           <Txt variant="small" tone="muted">
-            No scheme of work for this term yet. Type a topic below.
+            {tr('No scheme of work for this term yet. Type a topic below.')}
           </Txt>
         ) : null}
-        <Field label="Topic" value={topic} onChangeText={setTopic} placeholder="e.g. Simple interest" />
+        <Field label={tr('Topic')} value={topic} onChangeText={setTopic} placeholder={tr('e.g. Simple interest')} />
       </Card>
       <Card>
         <Txt variant="small" weight="medium" tone="muted">
-          Difficulty
+          {tr('Difficulty')}
         </Txt>
         <Chips options={[...LEVELS]} value={difficulty} onChange={setDifficulty} label={(v) => v[0].toUpperCase() + v.slice(1)} />
         <Txt variant="small" weight="medium" tone="muted">
-          How many
+          {tr('How many')}
         </Txt>
         <Chips options={[5, 10, 15, 20]} value={count} onChange={setCount} />
         <Txt variant="small" weight="medium" tone="muted">
-          Style
+          {tr('Style')}
         </Txt>
         <Chips options={['None', 'WAEC', 'NECO', 'BECE', 'JAMB']} value={examStyle} onChange={setExamStyle} label={(v) => (v === 'None' ? 'Classroom' : v)} />
       </Card>
-      <Button title={busy ? 'Writing questions…' : 'Generate questions'} loading={busy} icon={<Ionicons name="sparkles" size={16} color={c.white} />} onPress={() => void run()} />
+      <Button title={busy ? tr('Writing questions…') : tr('Generate questions')} loading={busy} icon={<Ionicons name="sparkles" size={16} color={c.white} />} onPress={() => void run()} />
 
       {result ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Txt variant="title">
-              {keep.size} of {result.questions.length} ticked
+              {tr('{{size}} of {{length}} ticked', { size: keep.size, length: result.questions.length })}
             </Txt>
-            {result.canGenerateMore ? <Button title="Different set" variant="ghost" onPress={() => void run(true)} /> : null}
+            {result.canGenerateMore ? <Button title={tr('Different set')} variant="ghost" onPress={() => void run(true)} /> : null}
           </View>
-          {result.cached ? <Txt variant="small" tone="muted">From the saved library (didn’t use an AI request).</Txt> : null}
+          {result.cached ? <Txt variant="small" tone="muted">{tr('From the saved library (didn’t use an AI request).')}</Txt> : null}
           <Txt variant="small" tone="muted">
-            Check each one: AI can make mistakes. Untick any you don’t want.
+            {tr('Check each one: AI can make mistakes. Untick any you don’t want.')}
           </Txt>
           {result.questions.map((q, i) => {
             const on = keep.has(i)
@@ -139,7 +140,7 @@ export default function AiQuestionsScreen() {
               </Pressable>
             )
           })}
-          <Button title={`Add ${keep.size} to the quiz`} disabled={!keep.size} loading={save.isPending} onPress={() => void add()} />
+          <Button title={tr('Add {{size}} to the quiz', { size: keep.size })} disabled={!keep.size} loading={save.isPending} onPress={() => void add()} />
         </>
       ) : null}
     </Screen>

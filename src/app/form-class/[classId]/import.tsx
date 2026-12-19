@@ -10,8 +10,10 @@ import { errorText } from '@/core/api'
 import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { Chips } from '@/features/teach/ui'
+import { rtlStyle } from '@/core/rtl'
 import { checkRow, headerKey, importStudents, markDuplicates, useImportSetup, type ImportResult, type Row, type RowData } from '@/features/form-class/api'
 
+import { tr } from '@/core/i18n'
 type Way = 'Type or paste' | 'Excel or CSV file'
 const MAX_ROWS = 500
 
@@ -91,8 +93,8 @@ export default function ImportStudentsScreen() {
   const bad = rows.filter((r) => r.errors.length)
 
   const show = (parsed: Row[], from: string) => {
-    if (!parsed.length) return Alert.alert('No students found', from === 'file' ? 'Use the headings firstName, lastName, gender (and the others you need) in the first row.' : 'Type one student per line, like: Chinedu Okeke, Male')
-    if (parsed.length > MAX_ROWS) return Alert.alert('Too many rows', `Add up to ${MAX_ROWS} students at a time.`)
+    if (!parsed.length) return Alert.alert(tr('No students found'), from === 'file' ? tr('Use the headings firstName, lastName, gender (and the others you need) in the first row.') : tr('Type one student per line, like: Chinedu Okeke, Male'))
+    if (parsed.length > MAX_ROWS) return Alert.alert(tr('Too many rows'), tr('Add up to {{MAX_ROWS}} students at a time.', { MAX_ROWS: MAX_ROWS }))
     setResult(null)
     setRows(markDuplicates(parsed))
   }
@@ -104,15 +106,15 @@ export default function ImportStudentsScreen() {
     })
     if (res.canceled || !res.assets[0]) return
     const a = res.assets[0]
-    if (!/\.(xlsx|xls|csv)$/i.test(a.name)) return Alert.alert('Wrong file', 'Choose an Excel (.xlsx, .xls) or CSV file.')
-    if (a.size && a.size > 5 * 1024 * 1024) return Alert.alert('File too big', 'Choose a file under 5MB.')
+    if (!/\.(xlsx|xls|csv)$/i.test(a.name)) return Alert.alert(tr('Wrong file'), tr('Choose an Excel (.xlsx, .xls) or CSV file.'))
+    if (a.size && a.size > 5 * 1024 * 1024) return Alert.alert(tr('File too big'), tr('Choose a file under 5MB.'))
     setReading(true)
     try {
       const bytes = await new File(a.uri).arrayBuffer()
       setFileName(a.name)
       show(parseSheet(bytes), 'file')
     } catch (e) {
-      Alert.alert('Could not read the file', errorText(e, 'Try saving it again as .xlsx'))
+      Alert.alert(tr('Could not read the file'), errorText(e, 'Try saving it again as .xlsx'))
     } finally {
       setReading(false)
     }
@@ -140,7 +142,7 @@ export default function ImportStudentsScreen() {
         setFileName('')
       }
     },
-    onError: (e) => Alert.alert('Could not add the students', errorText(e)),
+    onError: (e) => Alert.alert(tr('Could not add the students'), errorText(e)),
   })
 
   if (setup.isLoading) return <Screen edges={[]}><Loading /></Screen>
@@ -148,8 +150,8 @@ export default function ImportStudentsScreen() {
   if (!setup.data?.regFormat.saved) {
     return (
       <Screen edges={[]}>
-        <Notice text="Your school has not set how reg. numbers look yet. Ask an admin to set it (Settings → Reg. numbers on the school website), then you can add many students at once." />
-        <Button title="Add one student instead" variant="outline" onPress={() => router.replace(`/form-class/${classId}/add`)} />
+        <Notice text={tr('Your school has not set how reg. numbers look yet. Ask an admin to set it (Settings → Reg. numbers on the school website), then you can add many students at once.')} />
+        <Button title={tr('Add one student instead')} variant="outline" onPress={() => router.replace(`/form-class/${classId}/add`)} />
       </Screen>
     )
   }
@@ -159,42 +161,42 @@ export default function ImportStudentsScreen() {
       {result ? (
         <Notice
           tone={result.failedCount ? 'warning' : 'success'}
-          text={`${result.importedCount} student${result.importedCount === 1 ? '' : 's'} added.${result.failedCount ? ` ${result.failedCount} could not be added; see why below.` : ''} Their sign-in details are on each student's page on the school website.`}
+          text={tr('{{importedCount}} student{{value}} added.{{value2}} Their sign-in details are on each student\'s page on the school website.', { importedCount: result.importedCount, value: result.importedCount === 1 ? '' : 's', value2: result.failedCount ? tr('{{failedCount}} could not be added; see why below.', { failedCount: result.failedCount }) : '' })}
         />
       ) : null}
 
       <Card style={{ gap: space(2) }}>
         <Txt variant="small" tone="muted">
-          New reg. numbers look like <Txt variant="small" weight="semibold">{setup.data.regFormat.example}</Txt>. {"Type a student's existing number to keep it."}
+          {tr('New reg. numbers look like')}{' '}<Txt variant="small" weight="semibold">{setup.data.regFormat.example}</Txt>. {"Type a student's existing number to keep it."}
         </Txt>
         <Chips options={['Type or paste', 'Excel or CSV file'] as Way[]} value={way} onChange={setWay} wrap />
       </Card>
 
       {way === 'Type or paste' ? (
         <Card style={{ gap: space(2) }}>
-          <Txt weight="semibold">One student per line</Txt>
+          <Txt weight="semibold">{tr('One student per line')}</Txt>
           <Txt variant="small" tone="muted">{"Name, gender, then the parent's phone if you have it. You can also paste rows copied from Excel with a heading row."}</Txt>
           <TextInput
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={'Chinedu Emeka Okeke, Male, 08031234567\nAisha Bello, F'}
+            placeholder={tr('Chinedu Emeka Okeke, Male, 08031234567 Aisha Bello, F')}
             placeholderTextColor={c.muted}
             autoCapitalize="words"
             autoCorrect={false}
             textAlignVertical="top"
-            accessibilityLabel="Students, one per line"
-            style={{ minHeight: 160, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, backgroundColor: c.card, color: c.text, padding: space(3), fontSize: 15 }}
+            accessibilityLabel={tr('Students, one per line')}
+            style={[{ minHeight: 160, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, backgroundColor: c.card, color: c.text, padding: space(3), fontSize: 15 }, rtlStyle(text)]}
           />
-          <Button title="Check the list" variant="outline" disabled={!text.trim()} onPress={() => show(parsePaste(text), 'paste')} />
+          <Button title={tr('Check the list')} variant="outline" disabled={!text.trim()} onPress={() => show(parsePaste(text), 'paste')} />
         </Card>
       ) : (
         <Card style={{ gap: space(2) }}>
-          <Txt weight="semibold">Excel or CSV file</Txt>
+          <Txt weight="semibold">{tr('Excel or CSV file')}</Txt>
           <Txt variant="small" tone="muted">
-            First row headings: firstName, lastName, gender, and if you have them middleName, regNumber, dateOfBirth (2012-04-15), guardianName, guardianPhone, guardianEmail. {'"Surname", "Sex" and "DOB" work too.'}
+            {tr('First row headings: firstName, lastName, gender, and if you have them middleName, regNumber, dateOfBirth (2012-04-15), guardianName, guardianPhone, guardianEmail. "Surname", "Sex" and "DOB" work too.')}
           </Txt>
-          <Button title={fileName ? 'Choose another file' : 'Choose file'} variant="outline" loading={reading} icon={<Ionicons name="document-attach-outline" size={18} color={c.primary} />} onPress={() => void pickFile()} />
+          <Button title={fileName ? tr('Choose another file') : tr('Choose file')} variant="outline" loading={reading} icon={<Ionicons name="document-attach-outline" size={18} color={c.primary} />} onPress={() => void pickFile()} />
           {fileName ? <Txt variant="small" tone="muted" numberOfLines={1}>{fileName}</Txt> : null}
         </Card>
       )}
@@ -202,16 +204,16 @@ export default function ImportStudentsScreen() {
       {rows.length ? (
         <>
           <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-            <Badge label={`${good.length} ready`} tone="success" />
-            {bad.length ? <Badge label={`${bad.length} need fixing`} tone="danger" /> : null}
+            <Badge label={tr('{{length}} ready', { length: good.length })} tone="success" />
+            {bad.length ? <Badge label={tr('{{length}} need fixing', { length: bad.length })} tone="danger" /> : null}
           </View>
-          {bad.length ? <Notice text="Rows that need fixing are left out. Correct them in your list or file and check again." /> : null}
+          {bad.length ? <Notice text={tr('Rows that need fixing are left out. Correct them in your list or file and check again.')} /> : null}
           {rows.map((r, i) => (
             <Card key={`${r.line}-${i}`} style={{ gap: space(1), borderColor: r.errors.length ? c.danger : undefined }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
                 <Ionicons name={r.errors.length ? 'alert-circle' : 'checkmark-circle'} size={18} color={r.errors.length ? c.danger : c.success} />
                 <Txt weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{nameOf(r.data)}</Txt>
-                <Txt variant="small" tone="muted">Row {r.line}</Txt>
+                <Txt variant="small" tone="muted">{tr('Row {{line}}', { line: r.line })}</Txt>
               </View>
               <Txt variant="small" tone="muted">
                 {[r.data.gender, r.data.regNumber, r.data.dateOfBirth, r.data.guardianPhone].filter(Boolean).join(' · ') || ' '}
@@ -222,7 +224,7 @@ export default function ImportStudentsScreen() {
             </Card>
           ))}
           <Button
-            title={`Add ${good.length} student${good.length === 1 ? '' : 's'}`}
+            title={tr('Add {{length}} student{{value}}', { length: good.length, value: good.length === 1 ? '' : 's' })}
             disabled={!good.length}
             loading={send.isPending}
             onPress={() => send.mutate()}
@@ -230,7 +232,7 @@ export default function ImportStudentsScreen() {
         </>
       ) : null}
 
-      {result && !rows.length ? <Button title="Back to the class" variant="ghost" onPress={() => router.back()} /> : null}
+      {result && !rows.length ? <Button title={tr('Back to the class')} variant="ghost" onPress={() => router.back()} /> : null}
     </Screen>
   )
 }

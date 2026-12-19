@@ -22,6 +22,7 @@ import { confirm } from '@/core/confirm'
 import { Logo, MyAvatar } from '@/features/menu'
 import { dismissOfflineClock, isOffline, offlineClockProblem, recordOfflineClock, saveAnchor, useOfflineClocks } from '@/features/offline-clock'
 
+import { tr } from '@/core/i18n'
 interface Today {
   hasCheckedIn: boolean
   hasCheckedOut: boolean
@@ -182,7 +183,7 @@ export default function TodayScreen() {
     const [h, m] = (closing ?? '').split(':').map(Number)
     const now = new Date()
     const early = Number.isFinite(h) && now.getHours() * 60 + now.getMinutes() < h * 60 + (m || 0)
-    if (early && !(await confirm('Clock out now?', `School closes at ${closing}. Once you clock out, you can't clock back in today.`, 'Clock out', false))) return
+    if (early && !(await confirm(tr('Clock out now?'), `School closes at ${closing}. Once you clock out, you can't clock back in today.`, tr('Clock out'), false))) return
     check.mutate('check-out')
   }
 
@@ -206,7 +207,7 @@ export default function TodayScreen() {
       {/* Brand on the left; your photo opens My account (profile, settings, sign out). */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(1) }}>
         <Logo height={26} />
-        <Pressable onPress={() => router.push('/me')} accessibilityRole="button" accessibilityLabel="My account" hitSlop={8} style={({ pressed }) => [{ borderRadius: radius.pill, borderWidth: 2, borderColor: c.primarySoft, padding: 2 }, pressed && { opacity: 0.7 }]}>
+        <Pressable onPress={() => router.push('/me')} accessibilityRole="button" accessibilityLabel={tr('My account')} hitSlop={8} style={({ pressed }) => [{ borderRadius: radius.pill, borderWidth: 2, borderColor: c.primarySoft, padding: 2 }, pressed && { opacity: 0.7 }]}>
           <MyAvatar size={38} />
         </Pressable>
       </View>
@@ -216,18 +217,18 @@ export default function TodayScreen() {
       </Txt>
       <Txt tone="muted">{new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</Txt>
 
-      {queue.pending.length > 0 && <Notice text={`${queue.pending.length} save${queue.pending.length === 1 ? '' : 's'} (registers or scores) waiting to sync. They'll be sent when you're back online.`} />}
-      {queue.failed.length > 0 && <Notice tone="danger" text={`${queue.failed.length} offline save${queue.failed.length === 1 ? '' : 's'} couldn't be sent. Open Attendance to see why.`} />}
+      {queue.pending.length > 0 && <Notice text={tr('{{length}} save{{value}} (registers or scores) waiting to sync. They\'ll be sent when you\'re back online.', { length: queue.pending.length, value: queue.pending.length === 1 ? '' : 's' })} />}
+      {queue.failed.length > 0 && <Notice tone="danger" text={tr('{{length}} offline save{{value}} couldn\'t be sent. Open Attendance to see why.', { length: queue.failed.length, value: queue.failed.length === 1 ? '' : 's' })} />}
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="title">My attendance</Txt>
+          <Txt variant="title">{tr('My attendance')}</Txt>
           {checkedOut ? (
-            <Badge tone="primary" label="Day complete" />
+            <Badge tone="primary" label={tr('Day complete')} />
           ) : today.data?.record?.lateMinutes ? (
-            <Badge tone="warning" label={`${today.data.record.lateMinutes} min late`} />
+            <Badge tone="warning" label={tr('{{lateMinutes}} min late', { lateMinutes: today.data.record.lateMinutes })} />
           ) : checkedIn ? (
-            <Badge tone="success" label="Checked in" />
+            <Badge tone="success" label={tr('Checked in')} />
           ) : null}
         </View>
         {today.data ? (
@@ -237,35 +238,35 @@ export default function TodayScreen() {
                 ? `In at ${time(inTime)}${checkedOut ? `, out at ${time(outTime)} · ${worked(inTime, outTime)} worked. See you tomorrow!` : ''}`
                 : `School opens at ${today.data.policy.workdayStartTime}`}
             </Txt>
-            {today.data.offline ? <Notice text="You're offline. You can still clock in and out: the real time is saved on this phone and sent when you're back online." /> : null}
-            {waitingToday.length ? <Notice tone="primary" text={`Clocked ${waitingOut ? 'out' : 'in'} offline. It will be sent when you're back online.`} /> : null}
+            {today.data.offline ? <Notice text={tr('You\'re offline. You can still clock in and out: the real time is saved on this phone and sent when you\'re back online.')} /> : null}
+            {waitingToday.length ? <Notice tone="primary" text={tr('Clocked {{value}} offline. It will be sent when you\'re back online.', { value: waitingOut ? 'out' : 'in' })} /> : null}
             {refusedClocks.map((r) => (
               <View key={r.id} style={{ gap: space(1) }}>
                 <Notice tone="danger" text={`Your offline clock-${r.kind === 'check-in' ? 'in' : 'out'} at ${new Date(r.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} wasn't accepted: ${r.error}`} />
-                <Button title="Dismiss" variant="outline" onPress={() => void dismissOfflineClock(r.id)} />
+                <Button title={tr('Dismiss')} variant="outline" onPress={() => void dismissOfflineClock(r.id)} />
               </View>
             ))}
             {!checkedOut && !today.data.offline && phoneBlocked ? (
               deviceState === 'PENDING' ? (
-                <Notice tone="primary" text={`Waiting for your school to approve this phone${today.data.device?.label ? ` (${today.data.device.label})` : ''}. You can clock in once they do.`} />
+                <Notice tone="primary" text={tr('Waiting for your school to approve this phone{{value}}. You can clock in once they do.', { value: today.data.device?.label ? ` (${today.data.device.label})` : '' })} />
               ) : (
                 <>
                   <Notice
                     tone="warning"
                     text={
                       deviceState === 'REJECTED'
-                        ? 'Your school declined this phone for clocking in. Use your usual phone, or ask again.'
-                        : "This isn't your registered clock-in phone. If it's your new phone, ask your school to approve it."
+                        ? tr('Your school declined this phone for clocking in. Use your usual phone, or ask again.')
+                        : tr('This isn\'t your registered clock-in phone. If it\'s your new phone, ask your school to approve it.')
                     }
                   />
-                  <Button title="Ask school to approve this phone" variant="outline" loading={askApproval.isPending} onPress={() => askApproval.mutate()} />
+                  <Button title={tr('Ask school to approve this phone')} variant="outline" loading={askApproval.isPending} onPress={() => askApproval.mutate()} />
                   {askApproval.error ? <Notice tone="danger" text={errorText(askApproval.error)} /> : null}
                 </>
               )
             ) : null}
             {!checkedOut && (today.data.offline || !phoneBlocked) && (
               <Button
-                title={checkedIn ? 'Check out' : 'Check in'}
+                title={checkedIn ? tr('Check out') : tr('Check in')}
                 variant={checkedIn ? 'outline' : 'primary'}
                 loading={check.isPending}
                 onPress={() => (checkedIn ? void clockOut() : check.mutate('check-in'))}
@@ -275,7 +276,7 @@ export default function TodayScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
                 <Ionicons name="location-outline" size={16} color={c.muted} />
                 <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-                  Clock {checkedIn ? 'out' : 'in'} at {today.data.clockIn.locations.map((l) => l.name).join(' or ')}. Your location is checked.
+                  {tr('Clock {{value}} at {{join}}. Your location is checked.', { value: checkedIn ? 'out' : 'in', join: today.data.clockIn.locations.map((l) => l.name).join(' or ') })}
                 </Txt>
               </View>
             ) : null}
@@ -283,7 +284,7 @@ export default function TodayScreen() {
               <>
                 <Notice tone="danger" text={errorText(check.error)} />
                 {(check.error instanceof LocationProblem || check.error instanceof ClockInStopped) && check.error.openSettings ? (
-                  <Button title="Open settings" variant="outline" onPress={openLocationSettings} />
+                  <Button title={tr('Open settings')} variant="outline" onPress={openLocationSettings} />
                 ) : null}
               </>
             ) : null}
@@ -291,7 +292,7 @@ export default function TodayScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
                 <Ionicons name="camera-outline" size={16} color={c.muted} />
                 <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-                  Your school asks for a quick selfie when you clock in.
+                  {tr('Your school asks for a quick selfie when you clock in.')}
                 </Txt>
               </View>
             ) : null}
@@ -307,7 +308,7 @@ export default function TodayScreen() {
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </View>
         {work.q.isLoading ? (
-          <Txt tone="muted">Loading…</Txt>
+          <Txt tone="muted">{tr('Loading…')}</Txt>
         ) : work.q.isError ? (
           <Txt tone="danger">{errorText(work.q.error)}</Txt>
         ) : (
@@ -329,9 +330,9 @@ export default function TodayScreen() {
       <Card>
         <Txt variant="title">{"Today's classes"}</Txt>
         {timetable.isLoading ? (
-          <Txt tone="muted">Loading…</Txt>
+          <Txt tone="muted">{tr('Loading…')}</Txt>
         ) : !slots.length ? (
-          <Txt tone="muted">No classes on your timetable today.</Txt>
+          <Txt tone="muted">{tr('No classes on your timetable today.')}</Txt>
         ) : (
           slots.map(({ period, entry }) => (
             <View key={period.id} style={{ flexDirection: 'row', gap: space(3), paddingVertical: space(1.5), borderTopWidth: 1, borderTopColor: c.border }}>

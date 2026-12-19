@@ -6,6 +6,7 @@ import type { ThemeChoice } from '@/core/appearance'
 import { Card, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 const OPTIONS: { value: ThemeChoice; label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { value: 'system', label: 'Same as phone', hint: 'Follows your phone’s light or dark setting', icon: 'phone-portrait-outline' },
   { value: 'light', label: 'Light', hint: 'Always light', icon: 'sunny-outline' },
@@ -49,7 +50,7 @@ export default function AppearanceScreen() {
         })}
       </Card>
       <Txt variant="small" tone="muted">
-        Saved on this phone only.
+        {tr('Saved on this phone only.')}
       </Txt>
     </Screen>
   )

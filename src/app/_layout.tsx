@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useColorScheme } from 'react-native'
 import { Stack, router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -14,18 +14,27 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/core/auth'
 import { colors, darkColors, fonts } from '@/core/theme'
 import { loadTheme } from '@/core/appearance'
+import { useTranslation } from 'react-i18next'
+import { loadLanguage, syncLanguage } from '@/core/i18n'
 import { BrandSplash } from '@/features/brand-splash'
 import { AppUpdates } from '@/core/app-updates'
 
 void SplashScreen.preventAutoHideAsync()
 // Light / dark / same as phone, as chosen in Settings.
 void loadTheme()
+// English or Arabic, as saved on this phone (Arabic also turns the layout right to left).
+// Nothing is drawn until it's known, so every screen starts in the right language.
+const languageReady = loadLanguage().catch(() => 'en')
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
 })
 
 export default function RootLayout() {
+  const [langReady, setLangReady] = useState(false)
+  useEffect(() => {
+    void languageReady.then(() => setLangReady(true))
+  }, [])
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
@@ -34,7 +43,7 @@ export default function RootLayout() {
   })
 
   // The native splash stays up until the animated one (BrandSplash) draws its first frame and takes over.
-  if (!fontsLoaded && !fontError) return null
+  if ((!fontsLoaded && !fontError) || !langReady) return null
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -48,6 +57,12 @@ export default function RootLayout() {
 
 function Navigator() {
   const { status } = useAuth()
+  const { t } = useTranslation()
+
+  // After sign-in, follow the language the school or this person picked (it may have changed elsewhere).
+  useEffect(() => {
+    if (status === 'signedIn') void syncLanguage()
+  }, [status])
   const dark = useColorScheme() === 'dark'
   const c = dark ? darkColors : colors
 
@@ -87,43 +102,44 @@ function Navigator() {
             </Stack.Protected>
             <Stack.Protected guard={status === 'signedIn'}>
               <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="attendance/[classId]" options={{ ...header, title: 'Register' }} />
-              <Stack.Screen name="pay/index" options={{ ...header, title: 'Pay & payslips' }} />
-              <Stack.Screen name="pay/[id]" options={{ ...header, title: 'Payslip' }} />
-              <Stack.Screen name="pay/account" options={{ ...header, title: 'Salary account' }} />
-              <Stack.Screen name="grading/[classId]/[subjectId]" options={{ ...header, title: 'Score sheet' }} />
-              <Stack.Screen name="results/[classId]" options={{ ...header, title: 'Class results' }} />
-              <Stack.Screen name="results/[classId]/[studentId]" options={{ ...header, title: 'Report card' }} />
-              <Stack.Screen name="me" options={{ ...header, title: 'My account' }} />
-              <Stack.Screen name="settings/profile" options={{ ...header, title: 'Profile' }} />
-              <Stack.Screen name="settings/password" options={{ ...header, title: 'Password' }} />
-              <Stack.Screen name="settings/appearance" options={{ ...header, title: 'Appearance' }} />
-              <Stack.Screen name="id-card" options={{ ...header, title: 'My ID card' }} />
-              <Stack.Screen name="appointment-letter" options={{ ...header, title: 'Appointment letter' }} />
-              <Stack.Screen name="leave" options={{ ...header, title: 'Leave requests' }} />
-              <Stack.Screen name="leave/new" options={{ ...header, title: 'Request leave' }} />
-              <Stack.Screen name="my-attendance" options={{ ...header, title: 'My attendance' }} />
-              <Stack.Screen name="announcements" options={{ ...header, title: 'Announcements' }} />
-              <Stack.Screen name="fees" options={{ ...header, title: 'Student fees' }} />
-              <Stack.Screen name="fees/[studentId]" options={{ ...header, title: 'Student fees' }} />
-              <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: 'Student fees' }} />
-              <Stack.Screen name="tertiary/sheet/[courseId]" options={{ ...header, title: 'Score sheet' }} />
-              <Stack.Screen name="tertiary/advising" options={{ ...header, title: 'Course advising' }} />
-              <Stack.Screen name="tertiary/registration/[id]" options={{ ...header, title: 'Registration' }} />
-              <Stack.Screen name="tertiary/results" options={{ ...header, title: 'Results approval' }} />
-              <Stack.Screen name="quizzes/index" options={{ ...header, title: 'Quizzes' }} />
-              <Stack.Screen name="quizzes/new" options={{ ...header, title: 'New quiz' }} />
-              <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: 'Quiz' }} />
-              <Stack.Screen name="quizzes/[id]/write" options={{ ...header, title: 'Write a question' }} />
-              <Stack.Screen name="quizzes/[id]/ai" options={{ ...header, title: 'AI questions' }} />
-              <Stack.Screen name="quizzes/[id]/word" options={{ ...header, title: 'Upload from Word' }} />
-              <Stack.Screen name="form-class/[classId]/index" options={{ ...header, title: 'Form class' }} />
-              <Stack.Screen name="form-class/[classId]/add" options={{ ...header, title: 'Add a student' }} />
-              <Stack.Screen name="form-class/[classId]/import" options={{ ...header, title: 'Add many students' }} />
-              <Stack.Screen name="quizzes/[id]/results" options={{ ...header, title: 'Results' }} />
-              <Stack.Screen name="quizzes/[id]/attempt" options={{ ...header, title: 'Answers' }} />
-              <Stack.Screen name="past-questions" options={{ ...header, title: 'Past questions' }} />
-              <Stack.Screen name="curriculum" options={{ ...header, title: 'Curriculum' }} />
+              <Stack.Screen name="attendance/[classId]" options={{ ...header, title: t('Register') }} />
+              <Stack.Screen name="pay/index" options={{ ...header, title: t('Pay & payslips') }} />
+              <Stack.Screen name="pay/[id]" options={{ ...header, title: t('Payslip') }} />
+              <Stack.Screen name="pay/account" options={{ ...header, title: t('Salary account') }} />
+              <Stack.Screen name="grading/[classId]/[subjectId]" options={{ ...header, title: t('Score sheet') }} />
+              <Stack.Screen name="results/[classId]" options={{ ...header, title: t('Class results') }} />
+              <Stack.Screen name="results/[classId]/[studentId]" options={{ ...header, title: t('Report card') }} />
+              <Stack.Screen name="me" options={{ ...header, title: t('My account') }} />
+              <Stack.Screen name="settings/profile" options={{ ...header, title: t('Profile') }} />
+              <Stack.Screen name="settings/password" options={{ ...header, title: t('Password') }} />
+              <Stack.Screen name="settings/appearance" options={{ ...header, title: t('Appearance') }} />
+              <Stack.Screen name="settings/language" options={{ ...header, title: t('Language') }} />
+              <Stack.Screen name="id-card" options={{ ...header, title: t('My ID card') }} />
+              <Stack.Screen name="appointment-letter" options={{ ...header, title: t('Appointment letter') }} />
+              <Stack.Screen name="leave" options={{ ...header, title: t('Leave requests') }} />
+              <Stack.Screen name="leave/new" options={{ ...header, title: t('Request leave') }} />
+              <Stack.Screen name="my-attendance" options={{ ...header, title: t('My attendance') }} />
+              <Stack.Screen name="announcements" options={{ ...header, title: t('Announcements') }} />
+              <Stack.Screen name="fees" options={{ ...header, title: t('Student fees') }} />
+              <Stack.Screen name="fees/[studentId]" options={{ ...header, title: t('Student fees') }} />
+              <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: t('Student fees') }} />
+              <Stack.Screen name="tertiary/sheet/[courseId]" options={{ ...header, title: t('Score sheet') }} />
+              <Stack.Screen name="tertiary/advising" options={{ ...header, title: t('Course advising') }} />
+              <Stack.Screen name="tertiary/registration/[id]" options={{ ...header, title: t('Registration') }} />
+              <Stack.Screen name="tertiary/results" options={{ ...header, title: t('Results approval') }} />
+              <Stack.Screen name="quizzes/index" options={{ ...header, title: t('Quizzes') }} />
+              <Stack.Screen name="quizzes/new" options={{ ...header, title: t('New quiz') }} />
+              <Stack.Screen name="quizzes/[id]/index" options={{ ...header, title: t('Quiz') }} />
+              <Stack.Screen name="quizzes/[id]/write" options={{ ...header, title: t('Write a question') }} />
+              <Stack.Screen name="quizzes/[id]/ai" options={{ ...header, title: t('AI questions') }} />
+              <Stack.Screen name="quizzes/[id]/word" options={{ ...header, title: t('Upload from Word') }} />
+              <Stack.Screen name="form-class/[classId]/index" options={{ ...header, title: t('Form class') }} />
+              <Stack.Screen name="form-class/[classId]/add" options={{ ...header, title: t('Add a student') }} />
+              <Stack.Screen name="form-class/[classId]/import" options={{ ...header, title: t('Add many students') }} />
+              <Stack.Screen name="quizzes/[id]/results" options={{ ...header, title: t('Results') }} />
+              <Stack.Screen name="quizzes/[id]/attempt" options={{ ...header, title: t('Answers') }} />
+              <Stack.Screen name="past-questions" options={{ ...header, title: t('Past questions') }} />
+              <Stack.Screen name="curriculum" options={{ ...header, title: t('Curriculum') }} />
             </Stack.Protected>
           </Stack>
         </>

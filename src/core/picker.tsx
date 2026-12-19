@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Txt, useColors } from './ui'
 import { fonts, radius, space } from './theme'
 
+import { tr } from '@/core/i18n'
 /** A choice in a list: a label, an optional second line, and its value. */
 export interface Option<T extends string = string> {
   label: string
@@ -44,7 +45,7 @@ export function OptionSheet<T extends string>({
           <Txt variant="title" style={{ flex: 1 }}>
             {title}
           </Txt>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Ionicons name="close" size={24} color={c.text} />
           </Pressable>
         </View>
@@ -55,7 +56,7 @@ export function OptionSheet<T extends string>({
               <TextInput
                 value={q}
                 onChangeText={setQ}
-                placeholder="Search"
+                placeholder={tr('Search')}
                 placeholderTextColor={c.muted}
                 autoCorrect={false}
                 style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}

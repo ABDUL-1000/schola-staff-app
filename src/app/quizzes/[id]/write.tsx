@@ -11,6 +11,7 @@ import { Chips } from '@/features/teach/ui'
 import { MathInput } from '@/features/math/math-input'
 import { DiagramSheet } from '@/features/diagram/diagram-sheet'
 
+import { tr } from '@/core/i18n'
 const MAX_PICTURES = 6
 
 /** Type one objective question: 2–5 options, tap the right one. Equations, diagrams and pictures can go in. */
@@ -48,19 +49,19 @@ export default function WriteQuestionScreen() {
   }
 
   const addPhoto = async () => {
-    if (images.length >= MAX_PICTURES) return Alert.alert('Enough pictures', `A question can have up to ${MAX_PICTURES} pictures.`)
+    if (images.length >= MAX_PICTURES) return Alert.alert(tr('Enough pictures'), tr('A question can have up to {{MAX_PICTURES}} pictures.', { MAX_PICTURES: MAX_PICTURES }))
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (!perm.granted) return Alert.alert('Allow photo access', 'To add a picture, allow Schola Staff to use your photos in Settings.')
+    if (!perm.granted) return Alert.alert(tr('Allow photo access'), tr('To add a picture, allow Schola Staff to use your photos in Settings.'))
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 })
     if (res.canceled || !res.assets[0]) return
     const asset = res.assets[0]
-    if (asset.fileSize && asset.fileSize > 8 * 1024 * 1024) return Alert.alert('Picture too big', 'Choose a picture under 8MB.')
+    if (asset.fileSize && asset.fileSize > 8 * 1024 * 1024) return Alert.alert(tr('Picture too big'), tr('Choose a picture under 8MB.'))
     setPhotoBusy(true)
     try {
       const url = await uploadPicture(asset)
       setImages((p) => [...p, url])
     } catch (e) {
-      Alert.alert("Couldn't add the picture", errorText(e))
+      Alert.alert(tr('Couldn\'t add the picture'), errorText(e))
     } finally {
       setPhotoBusy(false)
     }
@@ -68,18 +69,18 @@ export default function WriteQuestionScreen() {
 
   const submit = async (another: boolean) => {
     const filled = options.map((o) => o.trim())
-    if (!text.trim()) return Alert.alert('Type the question')
-    if (filled.filter(Boolean).length < 2) return Alert.alert('Add at least two options')
-    if (right < 0 || !filled[right]) return Alert.alert('Tap the correct option', 'Tap the circle next to the right answer.')
-    if (new Set(filled.filter(Boolean).map((o) => o.toLowerCase())).size !== filled.filter(Boolean).length) return Alert.alert('Two options are the same')
+    if (!text.trim()) return Alert.alert(tr('Type the question'))
+    if (filled.filter(Boolean).length < 2) return Alert.alert(tr('Add at least two options'))
+    if (right < 0 || !filled[right]) return Alert.alert(tr('Tap the correct option'), tr('Tap the circle next to the right answer.'))
+    if (new Set(filled.filter(Boolean).map((o) => o.toLowerCase())).size !== filled.filter(Boolean).length) return Alert.alert(tr('Two options are the same'))
     try {
       await save.mutateAsync(another)
       if (another) {
         reset()
-        Alert.alert('Question added', 'Write the next one.')
+        Alert.alert(tr('Question added'), tr('Write the next one.'))
       } else router.back()
     } catch (e) {
-      Alert.alert("Couldn't add the question", errorText(e))
+      Alert.alert(tr('Couldn\'t add the question'), errorText(e))
     }
   }
 
@@ -87,14 +88,14 @@ export default function WriteQuestionScreen() {
     <Screen edges={['bottom']}>
       <Card>
         <MathInput
-          label="Question"
+          label={tr('Question')}
           value={text}
           onChangeText={setText}
           multiline
           maxLength={4000}
-          placeholder="e.g. What is 3/4 + 1/8?"
+          placeholder={tr('e.g. What is 3/4 + 1/8?')}
           extras={[
-            { icon: 'shapes-outline', label: 'Diagram', onPress: () => (images.length >= MAX_PICTURES ? Alert.alert('Enough pictures', `A question can have up to ${MAX_PICTURES} pictures.`) : setDiagram(true)) },
+            { icon: 'shapes-outline', label: 'Diagram', onPress: () => (images.length >= MAX_PICTURES ? Alert.alert(tr('Enough pictures'), tr('A question can have up to {{MAX_PICTURES}} pictures.', { MAX_PICTURES: MAX_PICTURES })) : setDiagram(true)) },
             { icon: 'image-outline', label: 'Picture', onPress: () => void addPhoto(), busy: photoBusy },
           ]}
         />
@@ -106,7 +107,7 @@ export default function WriteQuestionScreen() {
                 <Pressable
                   onPress={() => setImages((p) => p.filter((_, j) => j !== i))}
                   hitSlop={8}
-                  accessibilityLabel="Remove picture"
+                  accessibilityLabel={tr('Remove picture')}
                   style={{ position: 'absolute', top: -8, right: -8, backgroundColor: c.card, borderRadius: 12 }}
                 >
                   <Ionicons name="close-circle" size={24} color={c.danger} />
@@ -118,7 +119,7 @@ export default function WriteQuestionScreen() {
       </Card>
       <Card>
         <Txt variant="small" weight="medium" tone="muted">
-          Options (tap the circle for the right answer)
+          {tr('Options (tap the circle for the right answer)')}
         </Txt>
         {options.map((o, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
@@ -126,7 +127,7 @@ export default function WriteQuestionScreen() {
               <Ionicons name={right === i ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={right === i ? c.success : c.muted} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              <MathInput compact label={`Option ${String.fromCharCode(65 + i)}`} value={o} onChangeText={(v) => setOptions((p) => p.map((x, j) => (j === i ? v : x)))} maxLength={500} />
+              <MathInput compact label={tr('Option {{fromCharCode}}', { fromCharCode: String.fromCharCode(65 + i) })} value={o} onChangeText={(v) => setOptions((p) => p.map((x, j) => (j === i ? v : x)))} maxLength={500} />
             </View>
             {options.length > 2 ? (
               <Pressable
@@ -135,24 +136,24 @@ export default function WriteQuestionScreen() {
                   setRight((r) => (r === i ? -1 : r > i ? r - 1 : r))
                 }}
                 hitSlop={8}
-                accessibilityLabel="Remove option"
+                accessibilityLabel={tr('Remove option')}
               >
                 <Ionicons name="close-circle-outline" size={22} color={c.muted} />
               </Pressable>
             ) : null}
           </View>
         ))}
-        {options.length < 5 ? <Button title="Add option" variant="ghost" onPress={() => setOptions((p) => [...p, ''])} /> : null}
+        {options.length < 5 ? <Button title={tr('Add option')} variant="ghost" onPress={() => setOptions((p) => [...p, ''])} /> : null}
       </Card>
       <Card>
-        <MathInput label="Explanation (optional, students see it after)" value={explanation} onChangeText={setExplanation} multiline maxLength={4000} />
+        <MathInput label={tr('Explanation (optional, students see it after)')} value={explanation} onChangeText={setExplanation} multiline maxLength={4000} />
         <Txt variant="small" weight="medium" tone="muted">
-          Marks
+          {tr('Marks')}
         </Txt>
         <Chips options={[1, 2, 3, 5]} value={marks} onChange={setMarks} />
       </Card>
-      <Button title="Save and write another" variant="outline" loading={save.isPending && save.variables === true} onPress={() => void submit(true)} />
-      <Button title="Save" loading={save.isPending && save.variables === false} onPress={() => void submit(false)} />
+      <Button title={tr('Save and write another')} variant="outline" loading={save.isPending && save.variables === true} onPress={() => void submit(true)} />
+      <Button title={tr('Save')} loading={save.isPending && save.variables === false} onPress={() => void submit(false)} />
       <DiagramSheet open={diagram} onClose={() => setDiagram(false)} onAdd={(url) => setImages((p) => [...p, url].slice(0, MAX_PICTURES))} />
     </Screen>
   )

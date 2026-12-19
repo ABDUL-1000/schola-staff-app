@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Button, Txt, useColors } from './ui'
+import { rtlStyle } from './rtl'
 import { fonts, radius, space } from './theme'
 
+import { tr } from '@/core/i18n'
 /**
  * Ask for a short note (works on Android and iOS; Alert.prompt is iOS only).
  * Used for "return to the lecturer", "send back to the student" and the like.
@@ -34,7 +36,7 @@ export function NoteDialog({
   }
   return (
     <Modal transparent visible={open} animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} onPress={close} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} onPress={close} accessibilityLabel={tr('Close')} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'center', padding: space(5) }} pointerEvents="box-none">
         <View style={{ backgroundColor: c.card, borderRadius: radius.lg, padding: space(5), gap: space(3) }}>
           <Txt variant="title">{title}</Txt>
@@ -47,10 +49,10 @@ export function NoteDialog({
             multiline
             autoFocus
             maxLength={500}
-            style={{ minHeight: 90, maxHeight: 180, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }}
+            style={[{ minHeight: 90, maxHeight: 180, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }, rtlStyle(text)]}
           />
           <View style={{ flexDirection: 'row', gap: space(2) }}>
-            <Button title="Cancel" variant="outline" onPress={close} style={{ flex: 1 }} />
+            <Button title={tr('Cancel')} variant="outline" onPress={close} style={{ flex: 1 }} />
             <Button
               title={confirmText}
               loading={loading}

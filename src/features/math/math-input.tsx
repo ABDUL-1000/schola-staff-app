@@ -6,8 +6,10 @@ import { Txt, useColors } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
 import { EquationSheet } from './equation-sheet'
 import type { Mode } from './keys'
+import { rtlStyle } from '@/core/rtl'
 import { MathText, hasMath } from './math-text'
 
+import { tr } from '@/core/i18n'
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
 /** Put text at the cursor (or over the selection), with a space either side if needed. */
@@ -80,11 +82,12 @@ export function MathInput({
       style={[
         { flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, color: c.text, paddingHorizontal: space(3.5), fontFamily: fonts.regular, fontSize: 16 },
         multiline && { minHeight: 90, textAlignVertical: 'top', paddingTop: space(3) },
+        rtlStyle(value),
       ]}
     />
   )
   const sigma = (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Add an equation" hitSlop={6} style={{ width: 44, height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={tr('Add an equation')} hitSlop={6} style={{ width: 44, height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' }}>
       <Txt weight="semibold" style={{ fontSize: 20, color: c.primary }}>
         Σ
       </Txt>
@@ -105,7 +108,7 @@ export function MathInput({
         <>
           {box}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            <Chip icon="calculator-outline" label="Equation" onPress={open} />
+            <Chip icon="calculator-outline" label={tr('Equation')} onPress={open} />
             {extras?.map((x) => <Chip key={x.label} {...x} />)}
           </View>
         </>
@@ -113,7 +116,7 @@ export function MathInput({
       {hasMath(value) ? (
         <View style={{ borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: c.border, padding: space(2.5), gap: 4 }}>
           <Txt variant="small" tone="muted">
-            Students see
+            {tr('Students see')}
           </Txt>
           <MathText text={value} size={15} />
         </View>

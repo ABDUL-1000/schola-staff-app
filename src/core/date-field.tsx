@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Button, Txt, useColors } from './ui'
 import { radius, space } from './theme'
 
+import { tr } from '@/core/i18n'
 /** Dates as yyyy-mm-dd in the phone's time zone (what the API takes). */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const fromKey = (k: string) => {
@@ -72,13 +73,13 @@ function CalendarModal({ title, value, min, onPick, onClose }: { title: string; 
         <Pressable onPress={() => undefined} style={{ backgroundColor: c.card, borderRadius: radius.lg, padding: space(4), gap: space(3) }}>
           <Txt variant="title">{title}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable onPress={() => move(-1)} hitSlop={10} accessibilityLabel="Previous month" style={{ padding: space(1) }}>
+            <Pressable onPress={() => move(-1)} hitSlop={10} accessibilityLabel={tr('Previous month')} style={{ padding: space(1) }}>
               <Ionicons name="chevron-back" size={22} color={c.text} />
             </Pressable>
             <Txt weight="semibold" style={{ flex: 1, textAlign: 'center' }}>
               {MONTHS[month.getMonth()]} {month.getFullYear()}
             </Txt>
-            <Pressable onPress={() => move(1)} hitSlop={10} accessibilityLabel="Next month" style={{ padding: space(1) }}>
+            <Pressable onPress={() => move(1)} hitSlop={10} accessibilityLabel={tr('Next month')} style={{ padding: space(1) }}>
               <Ionicons name="chevron-forward" size={22} color={c.text} />
             </Pressable>
           </View>
@@ -106,7 +107,7 @@ function CalendarModal({ title, value, min, onPick, onClose }: { title: string; 
               )
             })}
           </View>
-          <Button title="Cancel" variant="ghost" onPress={onClose} />
+          <Button title={tr('Cancel')} variant="ghost" onPress={onClose} />
         </Pressable>
       </Pressable>
     </Modal>

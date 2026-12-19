@@ -7,6 +7,7 @@ import { shortDate } from '@/core/date-field'
 import { Badge, Card, Empty, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 interface History {
   overview: { onTimeArrivals: number; lateArrivals: number; absentDays: number; excusedDays: number; totalLateFees: number; attendanceRate: number; month: number; year: number }
   records: { id: string; date: string; status: string; checkinTime: string | null; checkoutTime: string | null; lateMinutes: number; lateFee: number | string; remark?: string | null }[]
@@ -38,13 +39,13 @@ export default function MyAttendanceScreen() {
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={() => move(-1)} hitSlop={10} accessibilityLabel="Previous month" style={{ padding: space(2) }}>
+        <Pressable onPress={() => move(-1)} hitSlop={10} accessibilityLabel={tr('Previous month')} style={{ padding: space(2) }}>
           <Ionicons name="chevron-back" size={22} color={c.text} />
         </Pressable>
         <Txt variant="title" style={{ flex: 1, textAlign: 'center' }}>
           {MONTHS[ym.month - 1]} {ym.year}
         </Txt>
-        <Pressable onPress={() => move(1)} disabled={isThisMonth} hitSlop={10} accessibilityLabel="Next month" style={{ padding: space(2), opacity: isThisMonth ? 0.3 : 1 }}>
+        <Pressable onPress={() => move(1)} disabled={isThisMonth} hitSlop={10} accessibilityLabel={tr('Next month')} style={{ padding: space(2), opacity: isThisMonth ? 0.3 : 1 }}>
           <Ionicons name="chevron-forward" size={22} color={c.text} />
         </Pressable>
       </View>
@@ -53,18 +54,18 @@ export default function MyAttendanceScreen() {
 
       {o ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          <Stat label="Attendance" value={`${Math.round(o.attendanceRate)}%`} />
-          <Stat label="On time" value={String(o.onTimeArrivals)} />
-          <Stat label="Late" value={String(o.lateArrivals)} />
-          <Stat label="Absent" value={String(o.absentDays)} />
-          {o.totalLateFees > 0 ? <Stat label="Late fees" value={naira(Number(o.totalLateFees))} /> : null}
+          <Stat label={tr('Attendance')} value={`${Math.round(o.attendanceRate)}%`} />
+          <Stat label={tr('On time')} value={String(o.onTimeArrivals)} />
+          <Stat label={tr('Late')} value={String(o.lateArrivals)} />
+          <Stat label={tr('Absent')} value={String(o.absentDays)} />
+          {o.totalLateFees > 0 ? <Stat label={tr('Late fees')} value={naira(Number(o.totalLateFees))} /> : null}
         </View>
       ) : null}
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : !q.data?.records.length ? (
-        <Empty icon={<Ionicons name="time-outline" size={36} color={c.muted} />} title="No records this month" text="Clock in on the Today tab each morning." />
+        <Empty icon={<Ionicons name="time-outline" size={36} color={c.muted} />} title={tr('No records this month')} text={tr('Clock in on the Today tab each morning.')} />
       ) : (
         <Card style={{ padding: 0, gap: 0 }}>
           {q.data.records.map((r, i) => {
@@ -74,9 +75,7 @@ export default function MyAttendanceScreen() {
                 <View style={{ flex: 1 }}>
                   <Txt weight="medium">{shortDate(r.date)}</Txt>
                   <Txt variant="small" tone="muted">
-                    In {time(r.checkinTime)} · Out {time(r.checkoutTime)}
-                    {r.lateMinutes > 0 ? ` · ${r.lateMinutes} min late` : ''}
-                    {Number(r.lateFee) > 0 ? ` · ${naira(Number(r.lateFee))} fee` : ''}
+                    {tr('In {{value}} · Out {{value2}}{{value3}}{{value4}}', { value: time(r.checkinTime), value2: time(r.checkoutTime), value3: r.lateMinutes > 0 ? tr('· {{lateMinutes}} min late', { lateMinutes: r.lateMinutes }) : '', value4: Number(r.lateFee) > 0 ? tr('· {{value}} fee', { value: naira(Number(r.lateFee)) }) : '' })}
                   </Txt>
                 </View>
                 <Badge label={st.label} tone={st.tone} />

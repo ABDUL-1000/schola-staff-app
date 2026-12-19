@@ -8,6 +8,7 @@ import { radius, space } from '@/core/theme'
 import { closeQuiz, deleteQuiz, publishQuiz, quizState, setResults, updateQuiz, useMyQuizzes, useQuiz, useQuizAction, useQuizResults, withoutQuestion } from '@/features/teach/api'
 import { QuestionView } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
 /** One quiz: its questions, adding more (write / AI / past questions), publishing it to the class and releasing results. */
@@ -28,7 +29,7 @@ export default function QuizScreen() {
     return (
       <Screen edges={['bottom']}>
         <Notice tone="danger" text={errorText(q.error, "Couldn't load this quiz")} />
-        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
       </Screen>
     )
 
@@ -45,7 +46,7 @@ export default function QuizScreen() {
       await fn()
       if (done) Alert.alert(done)
     } catch (e) {
-      Alert.alert('Something went wrong', errorText(e))
+      Alert.alert(tr('Something went wrong'), errorText(e))
     }
   }
 
@@ -82,17 +83,17 @@ export default function QuizScreen() {
           <Badge label={st.label} tone={st.tone} />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4), marginTop: space(1) }}>
-          <Info label="Questions" value={String(questions.length)} />
-          <Info label="Marks" value={String(Number(quiz.totalScore))} />
-          <Info label="Time" value={quiz.allocatedTime ? `${quiz.allocatedTime} min` : 'None'} />
-          <Info label="Passcode" value={quiz.passcode ?? '—'} />
+          <Info label={tr('Questions')} value={String(questions.length)} />
+          <Info label={tr('Marks')} value={String(Number(quiz.totalScore))} />
+          <Info label={tr('Time')} value={quiz.allocatedTime ? `${quiz.allocatedTime} min` : 'None'} />
+          <Info label={tr('Passcode')} value={quiz.passcode ?? '—'} />
         </View>
-        {quiz.reviewStatus === 'REJECTED' && quiz.reviewComment ? <Notice tone="danger" text={`Returned by the exam officer: ${quiz.reviewComment}`} /> : null}
+        {quiz.reviewStatus === 'REJECTED' && quiz.reviewComment ? <Notice tone="danger" text={tr('Returned by the exam officer: {{reviewComment}}', { reviewComment: quiz.reviewComment })} /> : null}
       </Card>
 
       {draft ? (
         <>
-          <Txt variant="title">Add questions</Txt>
+          <Txt variant="title">{tr('Add questions')}</Txt>
           {addWays.map((w) => (
             <Card key={w.title} onPress={w.go}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
@@ -110,12 +111,12 @@ export default function QuizScreen() {
             </Card>
           ))}
           <Button
-            title="Publish to students"
+            title={tr('Publish to students')}
             disabled={!questions.length}
             loading={publish.isPending}
             icon={<Ionicons name="send" size={16} color={c.white} />}
             onPress={() =>
-              void confirm('Publish to students?', 'Students in the class can practise with it straight away, using the passcode. You can’t edit it once it’s live.', 'Publish', false).then(
+              void confirm(tr('Publish to students?'), tr('Students in the class can practise with it straight away, using the passcode. You can’t edit it once it’s live.'), tr('Publish'), false).then(
                 (ok) => ok && void run(() => publish.mutateAsync(), 'Published to students'),
               )
             }
@@ -130,7 +131,7 @@ export default function QuizScreen() {
               <Ionicons name="podium-outline" size={20} color={c.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Txt weight="semibold">Students’ scores</Txt>
+              <Txt weight="semibold">{tr('Students’ scores')}</Txt>
               <Txt variant="small" tone="muted">
                 {scores.data
                   ? `${scores.data.stats.taken} of ${scores.data.stats.classSize} taken${scores.data.stats.averagePercent != null ? ` · average ${scores.data.stats.averagePercent}%` : ''}`
@@ -154,22 +155,22 @@ export default function QuizScreen() {
             </View>
           </View>
           <Button
-            title={quiz.publishResults ? 'Hide results' : 'Release results'}
+            title={quiz.publishResults ? tr('Hide results') : tr('Release results')}
             variant={quiz.publishResults ? 'outline' : 'primary'}
             loading={results.isPending}
             onPress={() => void run(() => results.mutateAsync(!quiz.publishResults))}
           />
           <Button
-            title="Close quiz"
+            title={tr('Close quiz')}
             variant="ghost"
             loading={close.isPending}
-            onPress={() => void confirm('Close this quiz?', 'Students who haven’t taken it can’t start it any more.', 'Close').then((ok) => ok && void run(() => close.mutateAsync()))}
+            onPress={() => void confirm(tr('Close this quiz?'), tr('Students who haven’t taken it can’t start it any more.'), tr('Close')).then((ok) => ok && void run(() => close.mutateAsync()))}
           />
         </Card>
       ) : null}
 
-      <Txt variant="title">Questions ({questions.length})</Txt>
-      {!questions.length ? <Txt tone="muted">No questions yet. Add some above.</Txt> : null}
+      <Txt variant="title">{tr('Questions ({{length}})', { length: questions.length })}</Txt>
+      {!questions.length ? <Txt tone="muted">{tr('No questions yet. Add some above.')}</Txt> : null}
       {questions.map((x, i) => {
         const opts = x.options.map((o) => o.text)
         const right = x.options.find((o) => o.isCorrect)?.text
@@ -187,14 +188,14 @@ export default function QuizScreen() {
             {draft ? (
               <Pressable
                 onPress={() =>
-                  void confirm('Remove this question?', x.text.slice(0, 120), 'Remove').then((ok) => ok && void run(() => remove.mutateAsync(x.id)))
+                  void confirm(tr('Remove this question?'), x.text.slice(0, 120), tr('Remove')).then((ok) => ok && void run(() => remove.mutateAsync(x.id)))
                 }
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' }}
                 accessibilityRole="button"
               >
                 <Ionicons name="trash-outline" size={16} color={c.danger} />
                 <Txt variant="small" tone="danger">
-                  Remove
+                  {tr('Remove')}
                 </Txt>
               </Pressable>
             ) : null}
@@ -204,11 +205,11 @@ export default function QuizScreen() {
 
       {draft ? (
         <Button
-          title="Delete quiz"
+          title={tr('Delete quiz')}
           variant="ghost"
           loading={del.isPending}
           onPress={() =>
-            void confirm('Delete this quiz?', 'This can’t be undone.', 'Delete').then(
+            void confirm(tr('Delete this quiz?'), tr('This can’t be undone.'), tr('Delete')).then(
               (ok) =>
                 ok &&
                 void run(async () => {

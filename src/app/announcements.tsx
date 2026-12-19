@@ -9,8 +9,10 @@ import { SelectField } from '@/core/picker'
 import { Badge, Button, Card, Empty, Field, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
 import { useAuth } from '@/core/auth'
+import { rtlStyle } from '@/core/rtl'
 import { useStaffClasses } from '@/features/grading/api'
 
+import { tr } from '@/core/i18n'
 interface Announcement {
   id: string
   title: string
@@ -60,19 +62,19 @@ export default function AnnouncementsScreen() {
       setTarget('ALL')
       setWriting(false)
     } catch (e) {
-      Alert.alert("Couldn't publish it", errorText(e))
+      Alert.alert(tr('Couldn\'t publish it'), errorText(e))
     } finally {
       setBusy(false)
     }
   }
 
   const remove = async (a: Announcement) => {
-    if (!(await confirm('Delete this announcement?', 'It will be removed for everyone who could see it.', 'Delete'))) return
+    if (!(await confirm(tr('Delete this announcement?'), tr('It will be removed for everyone who could see it.'), tr('Delete')))) return
     try {
       await api.delete(`/staff/announcements/${a.id}`)
       await qc.invalidateQueries({ queryKey: ['announcements'] })
     } catch (e) {
-      Alert.alert("Couldn't delete it", errorText(e))
+      Alert.alert(tr('Couldn\'t delete it'), errorText(e))
     }
   }
 
@@ -80,37 +82,37 @@ export default function AnnouncementsScreen() {
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {writing ? (
         <Card style={{ gap: space(3) }}>
-          <Txt weight="semibold">New announcement</Txt>
-          <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Class test on Friday" />
-          <SelectField label="Who sees it" value={target} onChange={setTarget} options={targets} />
+          <Txt weight="semibold">{tr('New announcement')}</Txt>
+          <Field label={tr('Title')} value={title} onChangeText={setTitle} placeholder={tr('e.g. Class test on Friday')} />
+          <SelectField label={tr('Who sees it')} value={target} onChange={setTarget} options={targets} />
           <View style={{ gap: space(1.5) }}>
             <Txt variant="small" weight="medium" tone="muted">
-              Message
+              {tr('Message')}
             </Txt>
             <TextInput
               value={content}
               onChangeText={setContent}
               multiline
-              placeholder="Write your announcement…"
+              placeholder={tr('Write your announcement…')}
               placeholderTextColor={c.muted}
-              style={{ minHeight: 110, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }}
+              style={[{ minHeight: 110, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, padding: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 16, textAlignVertical: 'top' }, rtlStyle(content)]}
             />
           </View>
           <View style={{ flexDirection: 'row', gap: space(2) }}>
-            <Button title="Cancel" variant="outline" style={{ flex: 1 }} onPress={() => setWriting(false)} />
-            <Button title="Publish" style={{ flex: 1 }} loading={busy} disabled={!title.trim() || !content.trim()} onPress={() => void publish()} />
+            <Button title={tr('Cancel')} variant="outline" style={{ flex: 1 }} onPress={() => setWriting(false)} />
+            <Button title={tr('Publish')} style={{ flex: 1 }} loading={busy} disabled={!title.trim() || !content.trim()} onPress={() => void publish()} />
           </View>
         </Card>
       ) : (
-        <Button title="New announcement" icon={<Ionicons name="add" size={20} color={c.white} />} onPress={() => setWriting(true)} />
+        <Button title={tr('New announcement')} icon={<Ionicons name="add" size={20} color={c.white} />} onPress={() => setWriting(true)} />
       )}
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <Notice tone="danger" text={errorText(q.error, "Couldn't load announcements")} />
       ) : list.length === 0 ? (
-        <Empty icon={<Ionicons name="megaphone-outline" size={36} color={c.muted} />} title="No announcements" text="School announcements show here." />
+        <Empty icon={<Ionicons name="megaphone-outline" size={36} color={c.muted} />} title={tr('No announcements')} text={tr('School announcements show here.')} />
       ) : (
         list.map((a) => (
           <Card key={a.id}>
@@ -120,7 +122,7 @@ export default function AnnouncementsScreen() {
                 <Badge label={targetLabel(a.target)} tone="primary" />
               </View>
               {session?.user.id && a.createdBy === session.user.id ? (
-                <Pressable onPress={() => void remove(a)} hitSlop={10} accessibilityLabel="Delete announcement">
+                <Pressable onPress={() => void remove(a)} hitSlop={10} accessibilityLabel={tr('Delete announcement')}>
                   <Ionicons name="trash-outline" size={20} color={c.danger} />
                 </Pressable>
               ) : null}

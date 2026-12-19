@@ -5,6 +5,7 @@ import { api, errorText } from '@/core/api'
 import { Button, Card, PasswordField, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 /** Same rules as the web portal. */
 function strength(pw: string) {
   let score = 0
@@ -35,10 +36,10 @@ export default function PasswordScreen() {
     setBusy(true)
     try {
       await api.patch('/staff/auth/password/change', { oldPassword: current, newPassword: next })
-      Alert.alert('Password changed', 'Use your new password next time you sign in.')
+      Alert.alert(tr('Password changed'), tr('Use your new password next time you sign in.'))
       router.back()
     } catch (e) {
-      Alert.alert("Couldn't change your password", errorText(e))
+      Alert.alert(tr('Couldn\'t change your password'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -48,10 +49,10 @@ export default function PasswordScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: space(3) }}>
-          <Txt tone="muted">Use at least 8 characters. A mix of letters, numbers and symbols is stronger.</Txt>
-          <PasswordField label="Current password" value={current} onChangeText={setCurrent} autoComplete="current-password" textContentType="password" />
+          <Txt tone="muted">{tr('Use at least 8 characters. A mix of letters, numbers and symbols is stronger.')}</Txt>
+          <PasswordField label={tr('Current password')} value={current} onChangeText={setCurrent} autoComplete="current-password" textContentType="password" />
           <View style={{ gap: space(1.5) }}>
-            <PasswordField label="New password" value={next} onChangeText={setNext} autoComplete="new-password" textContentType="newPassword" />
+            <PasswordField label={tr('New password')} value={next} onChangeText={setNext} autoComplete="new-password" textContentType="newPassword" />
             {next ? (
               <View style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -65,9 +66,9 @@ export default function PasswordScreen() {
               </View>
             ) : null}
           </View>
-          <PasswordField label="Confirm new password" value={confirm} onChangeText={setConfirm} autoComplete="new-password" textContentType="newPassword" error={mismatch ? "The passwords don't match" : undefined} />
+          <PasswordField label={tr('Confirm new password')} value={confirm} onChangeText={setConfirm} autoComplete="new-password" textContentType="newPassword" error={mismatch ? "The passwords don't match" : undefined} />
         </Card>
-        <Button title="Change password" loading={busy} disabled={!ready} onPress={() => void submit()} />
+        <Button title={tr('Change password')} loading={busy} disabled={!ready} onPress={() => void submit()} />
       </ScrollView>
     </KeyboardAvoidingView>
   )

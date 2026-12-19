@@ -6,13 +6,14 @@ import { Badge, Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } f
 import { space } from '@/core/theme'
 import { isLocked, num, ordinal, useReportSheets } from '@/features/results/api'
 
+import { tr } from '@/core/i18n'
 /** The form teacher's class results for a term: positions, averages and grades. */
 export default function ClassResultsScreen() {
   const { classId, termId, title } = useLocalSearchParams<{ classId: string; termId: string; title?: string }>()
   const c = useColors()
   const sheets = useReportSheets(termId, classId)
 
-  if (sheets.isLoading) return <Loading label="Loading results…" />
+  if (sheets.isLoading) return <Loading label={tr('Loading results…')} />
   const list = sheets.data ?? []
   const published = list.some((s) => s.status === 'PUBLISHED')
   const toRate = list.filter((s) => !s.affectiveDomain || !s.formTeacherRemark).length
@@ -23,19 +24,18 @@ export default function ClassResultsScreen() {
       {sheets.isError ? (
         <>
           <Notice tone="danger" text={errorText(sheets.error, "Couldn't load the results")} />
-          <Button title="Try again" variant="outline" onPress={() => void sheets.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void sheets.refetch()} />
         </>
       ) : list.length === 0 ? (
         <Empty
           icon={<Ionicons name="ribbon-outline" size={36} color={c.muted} />}
-          title="No results yet"
-          text="Results show here after the school compiles the report sheets on the broadsheet. Ask the school office if you expected them."
+          title={tr('No results yet')}
+          text={tr('Results show here after the school compiles the report sheets on the broadsheet. Ask the school office if you expected them.')}
         />
       ) : (
         <>
           <Txt tone="muted">
-            {list.length} student{list.length === 1 ? '' : 's'} · {published ? 'published' : 'not published yet'}
-            {toRate ? ` · ${toRate} still need${toRate === 1 ? 's' : ''} your ratings or remark` : ''}
+            {tr('{{length}} student{{value}} · {{value2}}{{value3}}', { length: list.length, value: list.length === 1 ? '' : 's', value2: published ? 'published' : tr('not published yet'), value3: toRate ? tr('· {{toRate}} still need{{value}} your ratings or remark', { toRate: toRate, value: toRate === 1 ? 's' : '' }) : '' })}
           </Txt>
           {list.map((s) => (
             <Card
@@ -53,15 +53,15 @@ export default function ClassResultsScreen() {
                     {s.student.fullname}
                   </Txt>
                   <Txt variant="small" tone="muted">
-                    Total {num(s.totalScoreObtained) ?? '–'} · Average {num(s.overallPercentage) ?? '–'}%
+                    {tr('Total {{value}} · Average {{value2}}%', { value: num(s.totalScoreObtained) ?? '–', value2: num(s.overallPercentage) ?? '–' })}
                   </Txt>
                   {isLocked(s) ? (
                     <Txt variant="small" tone="muted">
-                      Published and locked
+                      {tr('Published and locked')}
                     </Txt>
                   ) : !s.affectiveDomain || !s.formTeacherRemark ? (
                     <Txt variant="small" tone="warning">
-                      Add ratings and your remark
+                      {tr('Add ratings and your remark')}
                     </Txt>
                   ) : null}
                 </View>

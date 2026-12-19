@@ -4,6 +4,7 @@ import { Badge, Card, Empty, Loading, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { money, statusOf, useClassFees } from '@/features/fees/api'
 
+import { tr } from '@/core/i18n'
 /** Form teacher: one student's fee status (read only). */
 export default function ClassStudentFeesScreen() {
   const { studentId, termId, classId } = useLocalSearchParams<{ studentId: string; termId: string; classId?: string }>()
@@ -11,7 +12,7 @@ export default function ClassStudentFeesScreen() {
   const q = useClassFees(termId, classId || null)
   if (q.isLoading) return <Loading />
   const r = q.data?.students.find((s) => s.studentId === studentId)
-  if (!r) return <Empty title="Student not found" text="Go back and pull down to refresh." />
+  if (!r) return <Empty title={tr('Student not found')} text={tr('Go back and pull down to refresh.')} />
   const st = statusOf(r.status)
 
   return (
@@ -45,9 +46,9 @@ export default function ClassStudentFeesScreen() {
       </Card>
 
       <Card>
-        <Txt weight="semibold">Bills this term</Txt>
+        <Txt weight="semibold">{tr('Bills this term')}</Txt>
         {r.bills.length === 0 ? (
-          <Txt tone="muted">No fee is set for this student this term.</Txt>
+          <Txt tone="muted">{tr('No fee is set for this student this term.')}</Txt>
         ) : (
           r.bills.map((b, i) => {
             const billed = Number(b.totalBilled)
@@ -57,7 +58,7 @@ export default function ClassStudentFeesScreen() {
                 <View style={{ flex: 1 }}>
                   <Txt>{b.feeStructure?.title ?? 'School fees'}</Txt>
                   <Txt variant="small" tone="muted">
-                    Paid {money(paid)} of {money(billed)}
+                    {tr('Paid {{value}} of {{value2}}', { value: money(paid), value2: money(billed) })}
                   </Txt>
                 </View>
                 <Txt weight="semibold" tone={billed - paid > 0 ? 'danger' : 'success'}>
@@ -69,7 +70,7 @@ export default function ClassStudentFeesScreen() {
         )}
       </Card>
       <Txt variant="small" tone="muted">
-        Payments are recorded by the bursar. Ask them if a payment is missing.
+        {tr('Payments are recorded by the bursar. Ask them if a payment is missing.')}
       </Txt>
     </Screen>
   )

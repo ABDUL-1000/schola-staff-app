@@ -9,6 +9,7 @@ import { CHEM_EXAMPLES, CHEM_KEYS, MODES, SUBJECTS, snippet } from './keys'
 import type { Mode } from './keys'
 import { MathText } from './math-text'
 
+import { tr } from '@/core/i18n'
 /**
  * The equation window: subject tabs, one small group of keys at a time, ready-made
  * formulas, and a live preview. Maths-style subjects are typed as TeX (the keys do
@@ -68,9 +69,9 @@ function EquationWindow({ initial, initialMode, onClose, onInsert }: { initial: 
       <SafeAreaView style={{ flex: 1, backgroundColor: c.appBg }} edges={['top', 'bottom']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2) }}>
           <Txt variant="title" style={{ flex: 1 }}>
-            Equation or symbols
+            {tr('Equation or symbols')}
           </Txt>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('Close')}>
             <Ionicons name="close" size={26} color={c.text} />
           </Pressable>
         </View>
@@ -111,16 +112,16 @@ function EquationWindow({ initial, initialMode, onClose, onInsert }: { initial: 
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus
-            placeholder={chem ? 'e.g. 2H2 + O2 -> 2H2O' : 'e.g. x^2 + \\frac{1}{2}'}
+            placeholder={chem ? 'e.g. 2H2 + O2 -> 2H2O' : tr('e.g. x^2 + \\frac{1}{2}')}
             placeholderTextColor={c.muted}
             style={{ minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderColor: c.primary, backgroundColor: c.card, color: c.text, paddingHorizontal: space(3), fontFamily: fonts.regular, fontSize: 18 }}
           />
 
           <View style={{ minHeight: 64, borderRadius: radius.md, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, padding: space(3), justifyContent: 'center' }}>
             <Txt variant="small" tone="muted" style={{ marginBottom: 4 }}>
-              Students see
+              {tr('Students see')}
             </Txt>
-            {shown.trim() ? <MathText text={chem ? `$\\ce{${shown.trim()}}$` : `$${shown.trim()}$`} size={22} /> : <Txt tone="muted">Your equation shows here.</Txt>}
+            {shown.trim() ? <MathText text={chem ? tr('$\\ce{{{trim}}}$', { trim: shown.trim() }) : `$${shown.trim()}$`} size={22} /> : <Txt tone="muted">{tr('Your equation shows here.')}</Txt>}
           </View>
 
           {chem ? (
@@ -133,7 +134,7 @@ function EquationWindow({ initial, initialMode, onClose, onInsert }: { initial: 
                 ))}
               </View>
               <Txt variant="small" tone="muted">
-                Numbers become small by themselves (H2O → H₂O). Charges: Fe^3+, SO4^2-. Try one:
+                {tr('Numbers become small by themselves (H2O → H₂O). Charges: Fe^3+, SO4^2-. Try one:')}
               </Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                 {CHEM_EXAMPLES.map((x) => (
@@ -173,7 +174,7 @@ function EquationWindow({ initial, initialMode, onClose, onInsert }: { initial: 
               {subject && subject.formulas.length ? (
                 <View style={{ gap: space(1.5) }}>
                   <Txt variant="small" weight="semibold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Ready-made
+                    {tr('Ready-made')}
                   </Txt>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                     {subject.formulas.map((f) => (
@@ -192,11 +193,11 @@ function EquationWindow({ initial, initialMode, onClose, onInsert }: { initial: 
         </ScrollView>
 
         <View style={{ flexDirection: 'row', gap: space(2), padding: space(4), paddingTop: space(2), borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.card }}>
-          <Pressable onPress={() => Keyboard.dismiss()} hitSlop={6} style={{ justifyContent: 'center', paddingHorizontal: space(1) }} accessibilityLabel="Hide keyboard">
+          <Pressable onPress={() => Keyboard.dismiss()} hitSlop={6} style={{ justifyContent: 'center', paddingHorizontal: space(1) }} accessibilityLabel={tr('Hide keyboard')}>
             <Ionicons name="chevron-down-circle-outline" size={28} color={c.muted} />
           </Pressable>
-          <Button title="Cancel" variant="outline" onPress={onClose} style={{ flex: 1 }} />
-          <Button title={initial ? 'Update' : 'Insert'} onPress={done} disabled={!ready} style={{ flex: 1 }} />
+          <Button title={tr('Cancel')} variant="outline" onPress={onClose} style={{ flex: 1 }} />
+          <Button title={initial ? tr('Update') : tr('Insert')} onPress={done} disabled={!ready} style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
     </Modal>

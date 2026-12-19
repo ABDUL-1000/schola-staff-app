@@ -6,6 +6,7 @@ import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/
 import { radius, space } from '@/core/theme'
 import { useQuizAttempt } from '@/features/teach/api'
 
+import { tr } from '@/core/i18n'
 const fmt = (n: number | null) => (n == null ? '—' : String(Math.round(n * 10) / 10))
 
 /** One student's answers: what they picked, the right answer, and marks. */
@@ -19,7 +20,7 @@ export default function QuizAttemptScreen() {
     return (
       <Screen edges={['bottom']}>
         <Notice tone="danger" text={errorText(a.error, "Couldn't load these answers")} />
-        <Button title="Try again" variant="outline" onPress={() => void a.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void a.refetch()} />
       </Screen>
     )
 
@@ -34,7 +35,7 @@ export default function QuizAttemptScreen() {
         <View style={{ flexDirection: 'row', gap: space(4), marginTop: space(2) }}>
           <View>
             <Txt variant="small" tone="muted">
-              Score
+              {tr('Score')}
             </Txt>
             <Txt weight="semibold">
               {fmt(d.score)} / {fmt(d.exam.outOf)} {d.percent != null ? `(${d.percent}%)` : ''}
@@ -43,7 +44,7 @@ export default function QuizAttemptScreen() {
           {objective ? (
             <View>
               <Txt variant="small" tone="muted">
-                Correct
+                {tr('Correct')}
               </Txt>
               <Txt weight="semibold">
                 {d.correct} / {objective}
@@ -51,7 +52,7 @@ export default function QuizAttemptScreen() {
             </View>
           ) : null}
         </View>
-        {d.needsMarking ? <Notice tone="warning" text="Written answers still need marking on the web portal." /> : null}
+        {d.needsMarking ? <Notice tone="warning" text={tr('Written answers still need marking on the web portal.')} /> : null}
       </Card>
 
       {d.questions.map((q) => {
@@ -84,7 +85,7 @@ export default function QuizAttemptScreen() {
               </View>
             )}
             <Txt variant="small" tone="muted">
-              Marks: {fmt(q.score ?? (q.objective || !q.answered ? (q.correct ? q.marks : 0) : null))} / {fmt(q.marks)}
+              {tr('Marks: {{value}} / {{value2}}', { value: fmt(q.score ?? (q.objective || !q.answered ? (q.correct ? q.marks : 0) : null)), value2: fmt(q.marks) })}
             </Txt>
             {q.explanation ? (
               <Txt variant="small" tone="muted">

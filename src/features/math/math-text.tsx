@@ -4,6 +4,7 @@ import type { StyleProp, TextStyle } from 'react-native'
 import { SvgXml } from 'react-native-svg'
 import { useQuery } from '@tanstack/react-query'
 import { post } from '@/core/api'
+import { rowFor } from '@/core/rtl'
 import { Txt, useColors } from '@/core/ui'
 
 /**
@@ -93,6 +94,8 @@ export function MathText({ text, size = 16, style, color }: { text: string; size
   const parts = useMemo(() => splitMath(text ?? ''), [text])
   const maths = parts.filter((p): p is Extract<Part, { kind: 'math' }> => p.kind === 'math').map((p) => ({ tex: p.value, display: p.display }))
   const eq = useEquations(maths)
+  // Arabic text: words and equations flow from the right.
+  const row = rowFor(text)
 
   if (!maths.length) return <Txt style={[{ fontSize: size, lineHeight: Math.round(size * 1.45), color: ink }, style]}>{text}</Txt>
 
@@ -102,7 +105,7 @@ export function MathText({ text, size = 16, style, color }: { text: string; size
   let k = 0
   const word = (w: string, gap: boolean) =>
     items.push(
-      <Txt key={k++} style={[{ fontSize: size, lineHeight: Math.round(size * 1.45), color: ink, marginLeft: gap ? size * 0.28 : 0 }, style]}>
+      <Txt key={k++} style={[{ fontSize: size, lineHeight: Math.round(size * 1.45), color: ink, [row.gapSide]: gap ? size * 0.28 : 0 }, style]}>
         {w}
       </Txt>,
     )
@@ -134,7 +137,7 @@ export function MathText({ text, size = 16, style, color }: { text: string; size
     const node = (
       // Rows line up at the bottom; the text baseline sits about 0.38 × size above that,
       // and the equation hangs d below its own baseline.
-      <View key={k++} style={{ marginLeft: gap ? size * 0.28 : 0, transform: [{ translateY: d.d * ex - size * 0.38 }] }}>
+      <View key={k++} style={{ [row.gapSide]: gap ? size * 0.28 : 0, transform: [{ translateY: d.d * ex - size * 0.38 }] }}>
         <SvgXml xml={d.svg} width={w} height={h} color={ink} />
       </View>
     )
@@ -149,5 +152,5 @@ export function MathText({ text, size = 16, style, color }: { text: string; size
     } else items.push(node)
     gap = false
   }
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', rowGap: 2 }}>{items}</View>
+  return <View style={{ flexDirection: row.direction, flexWrap: 'wrap', alignItems: 'flex-end', rowGap: 2 }}>{items}</View>
 }

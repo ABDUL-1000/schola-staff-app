@@ -11,6 +11,7 @@ import { addQuestions, readWordFile, useQuizAction } from '@/features/teach/api'
 import type { WordQuestions } from '@/features/teach/api'
 import { QuestionView } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 const TEMPLATE = 'https://staff.schola.com.ng/templates/schola-cbt-questions-template.docx'
 
 type Item = WordQuestions['sections'][number]['questions'][number] & { section: string; key: string }
@@ -54,13 +55,13 @@ export default function WordImportScreen() {
     })
     if (res.canceled || !res.assets[0]) return
     const a = res.assets[0]
-    if (!/\.docx$/i.test(a.name)) return Alert.alert('Choose a .docx file', 'Old .doc files: open them in Word and "Save as" .docx first.')
+    if (!/\.docx$/i.test(a.name)) return Alert.alert(tr('Choose a .docx file'), tr('Old .doc files: open them in Word and "Save as" .docx first.'))
     setBusy(true)
     try {
       const r = await readWordFile({ uri: a.uri, name: a.name, mimeType: a.mimeType })
       const list = objective(r)
       if (!list.length) {
-        Alert.alert('No objective questions found', 'Use the template: SECTION, then 1. question, A. options, ANSWER.')
+        Alert.alert(tr('No objective questions found'), tr('Use the template: SECTION, then 1. question, A. options, ANSWER.'))
         return
       }
       setFile(a.name)
@@ -68,28 +69,28 @@ export default function WordImportScreen() {
       setItems(list)
       setSkip(new Set())
     } catch (e) {
-      Alert.alert("Couldn't read that Word file", errorText(e))
+      Alert.alert(tr('Couldn\'t read that Word file'), errorText(e))
     } finally {
       setBusy(false)
     }
   }
 
   const add = async () => {
-    if (!chosen.length) return Alert.alert('Nothing to add', 'Tick at least one question.')
-    if (unanswered.length) return Alert.alert('Pick the right answers', `${unanswered.length} question${unanswered.length === 1 ? ' has' : 's have'} no correct option. Tap the right option under each one, or untick them.`)
+    if (!chosen.length) return Alert.alert(tr('Nothing to add'), tr('Tick at least one question.'))
+    if (unanswered.length) return Alert.alert(tr('Pick the right answers'), tr('{{length}} question{{value}} no correct option. Tap the right option under each one, or untick them.', { length: unanswered.length, value: unanswered.length === 1 ? tr('has') : tr('s have') }))
     try {
       await save.mutateAsync(chosen)
-      Alert.alert('Questions added', `${chosen.length} question${chosen.length === 1 ? '' : 's'} added to the quiz.`)
+      Alert.alert(tr('Questions added'), tr('{{length}} question{{value}} added to the quiz.', { length: chosen.length, value: chosen.length === 1 ? '' : 's' }))
       router.back()
     } catch (e) {
-      Alert.alert("Couldn't add the questions", errorText(e))
+      Alert.alert(tr('Couldn\'t add the questions'), errorText(e))
     }
   }
 
   return (
     <Screen edges={['bottom']}>
       <Card>
-        <Txt weight="semibold">Upload questions from Word</Txt>
+        <Txt weight="semibold">{tr('Upload questions from Word')}</Txt>
         <Txt variant="small" tone="muted">
           {'Lay the file out like the template: "SECTION: Objective", then "1. Question", "A. Option" lines and "ANSWER: B". Equations and pictures come in too.'}
         </Txt>
@@ -113,7 +114,7 @@ export default function WordImportScreen() {
         <Pressable onPress={() => void Linking.openURL(TEMPLATE)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }} accessibilityRole="link">
           <Ionicons name="download-outline" size={16} color={c.primary} />
           <Txt variant="small" weight="semibold" style={{ color: c.primary }}>
-            Download the Word template
+            {tr('Download the Word template')}
           </Txt>
         </Pressable>
       </Card>
@@ -121,12 +122,12 @@ export default function WordImportScreen() {
       {read ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            <Badge label={`${items.length} objective`} />
-            {read.equations ? <Badge label={`${read.equations} equation${read.equations === 1 ? '' : 's'}`} tone="success" /> : null}
-            {theory ? <Badge label={`${theory} theory left out`} tone="muted" /> : null}
+            <Badge label={tr('{{length}} objective', { length: items.length })} />
+            {read.equations ? <Badge label={tr('{{equations}} equation{{value}}', { equations: read.equations, value: read.equations === 1 ? '' : 's' })} tone="success" /> : null}
+            {theory ? <Badge label={tr('{{theory}} theory left out', { theory: theory })} tone="muted" /> : null}
           </View>
-          {theory ? <Notice tone="primary" text="Quizzes take objective questions only, so theory questions were left out. Put them on a question paper on the web." /> : null}
-          {read.skippedPictures ? <Notice text={`${read.skippedPictures} picture${read.skippedPictures === 1 ? '' : 's'} couldn't be brought in (e.g. Word drawings). Add them with the Picture or Diagram button instead.`} /> : null}
+          {theory ? <Notice tone="primary" text={tr('Quizzes take objective questions only, so theory questions were left out. Put them on a question paper on the web.')} /> : null}
+          {read.skippedPictures ? <Notice text={tr('{{skippedPictures}} picture{{value}} couldn\'t be brought in (e.g. Word drawings). Add them with the Picture or Diagram button instead.', { skippedPictures: read.skippedPictures, value: read.skippedPictures === 1 ? '' : 's' })} /> : null}
           {read.warnings.slice(0, 5).map((w) => (
             <Notice key={w} text={w} />
           ))}
@@ -150,14 +151,14 @@ export default function WordImportScreen() {
                 >
                   <Ionicons name={off ? 'square-outline' : 'checkbox'} size={22} color={off ? c.muted : c.primary} />
                   <Txt variant="small" tone="muted">
-                    {q.section} · {q.marks ?? 1} mark{(q.marks ?? 1) === 1 ? '' : 's'}
+                    {tr('{{section}} · {{value}} mark{{value2}}', { section: q.section, value: q.marks ?? 1, value2: (q.marks ?? 1) === 1 ? '' : 's' })}
                   </Txt>
                 </Pressable>
                 <QuestionView n={i + 1} text={q.text} options={q.options} answer={q.answer || undefined} images={q.images} />
                 {!q.answer && !off ? (
                   <View style={{ gap: space(1.5) }}>
                     <Txt variant="small" tone="warning">
-                      No correct answer in the file. Tap the right one:
+                      {tr('No correct answer in the file. Tap the right one:')}
                     </Txt>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
                       {q.options.map((o, oi) => (
@@ -175,7 +176,7 @@ export default function WordImportScreen() {
               </Card>
             )
           })}
-          <Button title={`Add ${chosen.length} question${chosen.length === 1 ? '' : 's'} to the quiz`} loading={save.isPending} disabled={!chosen.length} onPress={() => void add()} />
+          <Button title={tr('Add {{length}} question{{value}} to the quiz', { length: chosen.length, value: chosen.length === 1 ? '' : 's' })} loading={save.isPending} disabled={!chosen.length} onPress={() => void add()} />
         </>
       ) : null}
     </Screen>

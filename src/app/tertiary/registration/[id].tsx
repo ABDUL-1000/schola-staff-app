@@ -10,6 +10,7 @@ import { Badge, Button, Card, Loading, Notice, Screen, Txt, useColors } from '@/
 import { space } from '@/core/theme'
 import { REG_STATUS, levelLabel, useRegistration, useTertiaryAction } from '@/features/tertiary/api'
 
+import { tr } from '@/core/i18n'
 /** One student's course registration: approve, send back with a note, or reopen. */
 export default function RegistrationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -23,9 +24,9 @@ export default function RegistrationScreen() {
       await review.mutateAsync({ action, note })
       setSendBack(false)
       const done = { approve: 'Registration approved', reject: 'Sent back to the student', reopen: 'Reopened for changes' }[action]
-      Alert.alert(done, action === 'reject' ? 'They can change their courses and submit again.' : undefined, [{ text: 'OK', onPress: () => router.back() }])
+      Alert.alert(done, action === 'reject' ? tr('They can change their courses and submit again.') : undefined, [{ text: 'OK', onPress: () => router.back() }])
     } catch (e) {
-      Alert.alert('Something went wrong', errorText(e))
+      Alert.alert(tr('Something went wrong'), errorText(e))
     }
   }
 
@@ -34,7 +35,7 @@ export default function RegistrationScreen() {
     return (
       <Screen edges={['bottom']}>
         <Notice tone="danger" text={errorText(q.error, "Couldn't load this registration")} />
-        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
       </Screen>
     )
   const { student, registration: r, limits, problems } = q.data
@@ -55,12 +56,12 @@ export default function RegistrationScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(1) }}>
           <Badge label={st.label} tone={st.tone} />
           <Txt variant="small" tone={outOfRange ? 'danger' : 'muted'}>
-            {r.totalUnits} units (allowed {limits.minPerSemester}–{limits.maxPerSemester})
+            {tr('{{totalUnits}} units (allowed {{minPerSemester}}–{{maxPerSemester}})', { totalUnits: r.totalUnits, minPerSemester: limits.minPerSemester, maxPerSemester: limits.maxPerSemester })}
           </Txt>
         </View>
         {r.submittedAt ? (
           <Txt variant="small" tone="muted">
-            Submitted {shortDate(r.submittedAt)}
+            {tr('Submitted {{value}}', { value: shortDate(r.submittedAt) })}
           </Txt>
         ) : null}
       </Card>
@@ -68,7 +69,7 @@ export default function RegistrationScreen() {
       {problems.length ? (
         <Card style={{ borderWidth: 1, borderColor: c.danger }}>
           <Txt weight="semibold" tone="danger">
-            Check before approving
+            {tr('Check before approving')}
           </Txt>
           {problems.map((p) => (
             <View key={p} style={{ flexDirection: 'row', gap: space(2) }}>
@@ -83,7 +84,7 @@ export default function RegistrationScreen() {
 
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         <Txt weight="semibold" style={{ padding: space(4), paddingBottom: space(2) }}>
-          Courses ({r.courses.length})
+          {tr('Courses ({{length}})', { length: r.courses.length })}
         </Txt>
         {r.courses.map((co) => (
           <View key={co.courseId} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(2.5), borderTopWidth: 1, borderTopColor: c.border }}>
@@ -96,7 +97,7 @@ export default function RegistrationScreen() {
               </Txt>
               {co.isCarryover ? (
                 <Txt variant="small" tone="warning">
-                  Carry-over
+                  {tr('Carry-over')}
                 </Txt>
               ) : null}
             </View>
@@ -109,23 +110,23 @@ export default function RegistrationScreen() {
 
       {r.reviewNote ? (
         <Txt variant="small" tone="muted">
-          Note{r.reviewedBy ? ` from ${r.reviewedBy}` : ''}: {r.reviewNote}
+          {tr('Note{{value}}: {{reviewNote}}', { value: r.reviewedBy ? tr('from {{reviewedBy}}', { reviewedBy: r.reviewedBy }) : '', reviewNote: r.reviewNote })}
         </Txt>
       ) : null}
 
       {r.status === 'SUBMITTED' ? (
         <View style={{ flexDirection: 'row', gap: space(2) }}>
-          <Button title="Send back" variant="outline" disabled={review.isPending} onPress={() => setSendBack(true)} style={{ flex: 1 }} />
-          <Button title="Approve" loading={review.isPending} onPress={() => void act('approve')} style={{ flex: 1 }} />
+          <Button title={tr('Send back')} variant="outline" disabled={review.isPending} onPress={() => setSendBack(true)} style={{ flex: 1 }} />
+          <Button title={tr('Approve')} loading={review.isPending} onPress={() => void act('approve')} style={{ flex: 1 }} />
         </View>
       ) : null}
       {r.status === 'APPROVED' ? (
         <Button
-          title="Reopen for changes"
+          title={tr('Reopen for changes')}
           variant="outline"
           loading={review.isPending}
           onPress={() =>
-            void confirm('Reopen this registration?', 'The student can change their courses and submit again.', 'Reopen', false).then((ok) => {
+            void confirm(tr('Reopen this registration?'), tr('The student can change their courses and submit again.'), tr('Reopen'), false).then((ok) => {
               if (ok) void act('reopen')
             })
           }
@@ -134,10 +135,10 @@ export default function RegistrationScreen() {
 
       <NoteDialog
         open={sendBack}
-        title="Send back to the student"
-        message="Tell them what to change."
-        placeholder="e.g. Add GST 112, it's compulsory"
-        confirmText="Send back"
+        title={tr('Send back to the student')}
+        message={tr('Tell them what to change.')}
+        placeholder={tr('e.g. Add GST 112, it\'s compulsory')}
+        confirmText={tr('Send back')}
         loading={review.isPending}
         onClose={() => setSendBack(false)}
         onSubmit={(n) => void act('reject', n)}

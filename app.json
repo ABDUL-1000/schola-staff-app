@@ -76,6 +76,12 @@
           "cameraPermission": "Schola Staff takes a quick selfie when you clock in, if your school asks for one.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true
+        }
       ]
     ],
     "scheme": "schola-staff",

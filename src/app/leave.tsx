@@ -9,6 +9,7 @@ import { space } from '@/core/theme'
 import { LEAVE_TYPES } from '@/features/leave'
 import type { LeaveRequest } from '@/features/leave'
 
+import { tr } from '@/core/i18n'
 const STATUS = { PENDING: { label: 'Waiting', tone: 'warning' }, APPROVED: { label: 'Approved', tone: 'success' }, REJECTED: { label: 'Declined', tone: 'danger' } } as const
 const days = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000) + 1
 
@@ -19,13 +20,13 @@ export default function LeaveScreen() {
 
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
-      <Button title="Request leave" icon={<Ionicons name="add" size={20} color={c.white} />} onPress={() => router.push('/leave/new')} />
+      <Button title={tr('Request leave')} icon={<Ionicons name="add" size={20} color={c.white} />} onPress={() => router.push('/leave/new')} />
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <Notice tone="danger" text={errorText(q.error, "Couldn't load your leave requests")} />
       ) : !q.data?.length ? (
-        <Empty icon={<Ionicons name="airplane-outline" size={36} color={c.muted} />} title="No leave requests" text="Requests you send to the school show here with their status." />
+        <Empty icon={<Ionicons name="airplane-outline" size={36} color={c.muted} />} title={tr('No leave requests')} text={tr('Requests you send to the school show here with their status.')} />
       ) : (
         q.data.map((l) => {
           const st = STATUS[l.status as keyof typeof STATUS] ?? { label: l.status, tone: 'muted' as const }
@@ -35,7 +36,7 @@ export default function LeaveScreen() {
                 <View style={{ flex: 1 }}>
                   <Txt weight="semibold">{LEAVE_TYPES.find((t) => t.value === l.leaveType)?.label ?? l.leaveType}</Txt>
                   <Txt variant="small" tone="muted">
-                    {shortDate(l.startDate)} – {shortDate(l.endDate)} · {days(l.startDate, l.endDate)} day{days(l.startDate, l.endDate) === 1 ? '' : 's'}
+                    {tr('{{value}} – {{value2}} · {{value3}} day{{value4}}', { value: shortDate(l.startDate), value2: shortDate(l.endDate), value3: days(l.startDate, l.endDate), value4: days(l.startDate, l.endDate) === 1 ? '' : 's' })}
                   </Txt>
                 </View>
                 <Badge label={st.label} tone={st.tone} />
@@ -43,7 +44,7 @@ export default function LeaveScreen() {
               <Txt>{l.reason}</Txt>
               {l.reviewRemark ? (
                 <Txt variant="small" tone="muted">
-                  School: {l.reviewRemark}
+                  {tr('School: {{reviewRemark}}', { reviewRemark: l.reviewRemark })}
                 </Txt>
               ) : null}
             </Card>

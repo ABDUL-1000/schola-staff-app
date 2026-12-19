@@ -10,6 +10,7 @@ import { useTeaching } from '@/features/grading/api'
 import { createQuiz, makePasscode, useQuizAction } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 const MINUTES = [5, 10, 15, 20, 30, 45, 60]
 
 /** Create a quiz for one of the teacher's classes; questions are added next. */
@@ -29,9 +30,9 @@ export default function NewQuizScreen() {
   const create = useQuizAction(createQuiz)
 
   const submit = async () => {
-    if (!picked) return Alert.alert('Choose the class', 'Pick the subject and class this quiz is for.')
+    if (!picked) return Alert.alert(tr('Choose the class'), tr('Pick the subject and class this quiz is for.'))
     const t = title.trim() || `${picked.subjectName} quiz`
-    if (passcode.trim().length < 2) return Alert.alert('Add a passcode', 'Students type it to start the quiz.')
+    if (passcode.trim().length < 2) return Alert.alert(tr('Add a passcode'), tr('Students type it to start the quiz.'))
     try {
       const r = await create.mutateAsync({
         classId: picked.classId,
@@ -43,14 +44,14 @@ export default function NewQuizScreen() {
       })
       router.replace({ pathname: '/quizzes/[id]', params: { id: r.exam.id, topic: params.topic ?? '' } })
     } catch (e) {
-      Alert.alert("Couldn't create the quiz", errorText(e))
+      Alert.alert(tr('Couldn\'t create the quiz'), errorText(e))
     }
   }
 
   if (!teaching.isLoading && !pairs.length) {
     return (
       <Screen edges={['bottom']}>
-        <Empty icon={<Ionicons name="book-outline" size={36} color={c.muted} />} title="No subjects yet" text="You can set quizzes once the school assigns you a subject in a class." />
+        <Empty icon={<Ionicons name="book-outline" size={36} color={c.muted} />} title={tr('No subjects yet')} text={tr('You can set quizzes once the school assigns you a subject in a class.')} />
       </Screen>
     )
   }
@@ -58,26 +59,26 @@ export default function NewQuizScreen() {
   return (
     <Screen edges={['bottom']}>
       <Card>
-        <SelectField label="Subject and class" value={pair} options={options} onChange={setPair} placeholder="Choose" searchable={options.length > 8} />
-        <Field label="Title" value={title} onChangeText={setTitle} placeholder={picked ? `${picked.subjectName} quiz` : 'e.g. Fractions quiz'} maxLength={255} />
+        <SelectField label={tr('Subject and class')} value={pair} options={options} onChange={setPair} placeholder={tr('Choose')} searchable={options.length > 8} />
+        <Field label={tr('Title')} value={title} onChangeText={setTitle} placeholder={picked ? tr('{{subjectName}} quiz', { subjectName: picked.subjectName }) : tr('e.g. Fractions quiz')} maxLength={255} />
       </Card>
       <Card>
         <Txt variant="small" weight="medium" tone="muted">
-          Time allowed (minutes)
+          {tr('Time allowed (minutes)')}
         </Txt>
         <Chips options={MINUTES} value={minutes} onChange={setMinutes} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(2) }}>
           <View style={{ flex: 1 }}>
-            <Field label="Passcode" value={passcode} onChangeText={(v) => setPasscode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
+            <Field label={tr('Passcode')} value={passcode} onChangeText={(v) => setPasscode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
           </View>
-          <Button title="New code" variant="outline" onPress={() => setPasscode(makePasscode())} />
+          <Button title={tr('New code')} variant="outline" onPress={() => setPasscode(makePasscode())} />
         </View>
         <Txt variant="small" tone="muted">
-          Students type this to start. Give it to them in class when you’re ready.
+          {tr('Students type this to start. Give it to them in class when you’re ready.')}
         </Txt>
-        <Field label="Instructions (optional)" value={instructions} onChangeText={setInstructions} placeholder="e.g. Answer all questions" multiline style={{ minHeight: 80, textAlignVertical: 'top', paddingTop: space(3) }} />
+        <Field label={tr('Instructions (optional)')} value={instructions} onChangeText={setInstructions} placeholder={tr('e.g. Answer all questions')} multiline style={{ minHeight: 80, textAlignVertical: 'top', paddingTop: space(3) }} />
       </Card>
-      <Button title="Create quiz and add questions" loading={create.isPending} onPress={() => void submit()} />
+      <Button title={tr('Create quiz and add questions')} loading={create.isPending} onPress={() => void submit()} />
     </Screen>
   )
 }

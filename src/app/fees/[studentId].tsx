@@ -12,6 +12,7 @@ import { radius, space } from '@/core/theme'
 import { PAYMENT_METHODS, formatAmountInput, methodLabel, money, parseAmount, statusOf, useStatement } from '@/features/fees/api'
 import type { Statement } from '@/features/fees/api'
 
+import { tr } from '@/core/i18n'
 type Tab = 'pay' | 'adjust'
 
 /** Bursar: one student's fees for a term. Record payments and change their fee. */
@@ -27,7 +28,7 @@ export default function StudentFeesScreen() {
     return (
       <View style={{ flex: 1, padding: space(4), gap: space(3), backgroundColor: c.appBg }}>
         <Notice tone="danger" text={errorText(q.error, "Couldn't load this student's fees")} />
-        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
       </View>
     )
   const d = q.data
@@ -45,9 +46,9 @@ export default function StudentFeesScreen() {
         </Txt>
         <Card>
           <View style={{ flexDirection: 'row' }}>
-            <Figure label="Total due" value={money(b?.totalDue)} />
-            <Figure label="Paid" value={money(b?.paid)} tone="success" />
-            <Figure label="Balance" value={money(b?.balance)} tone={(b?.balance ?? 0) > 0 ? 'danger' : 'default'} />
+            <Figure label={tr('Total due')} value={money(b?.totalDue)} />
+            <Figure label={tr('Paid')} value={money(b?.paid)} tone="success" />
+            <Figure label={tr('Balance')} value={money(b?.balance)} tone={(b?.balance ?? 0) > 0 ? 'danger' : 'default'} />
           </View>
           <View style={{ alignItems: 'center' }}>
             <Badge label={st.label} tone={st.tone} />
@@ -76,7 +77,7 @@ export default function StudentFeesScreen() {
         </View>
 
         {d.bills.length === 0 ? (
-          <Notice text="This student has no fee bill for the term. Set up the fee for their class on the web (Finance → Fee setup) first." />
+          <Notice text={tr('This student has no fee bill for the term. Set up the fee for their class on the web (Finance → Fee setup) first.')} />
         ) : tab === 'pay' ? (
           <PaymentForm d={d} onDone={refresh} />
         ) : (
@@ -120,8 +121,8 @@ function PaymentForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknow
 
   const submit = async () => {
     if (n <= 0) return
-    if (n > billOwing) return Alert.alert('Too much', `That's more than the ${money(billOwing)} owing.`)
-    const ok = await confirm('Record this payment?', `${money(n)} by ${methodLabel(method).toLowerCase()} for ${d.student.fullname}.`, 'Record', false)
+    if (n > billOwing) return Alert.alert(tr('Too much'), tr('That\'s more than the {{value}} owing.', { value: money(billOwing) }))
+    const ok = await confirm(tr('Record this payment?'), tr('{{value}} by {{toLowerCase}} for {{fullname}}.', { value: money(n), toLowerCase: methodLabel(method).toLowerCase(), fullname: d.student.fullname }), tr('Record'), false)
     if (!ok) return
     setBusy(true)
     try {
@@ -130,9 +131,9 @@ function PaymentForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknow
       await onDone()
       setAmount('')
       setReference('')
-      Alert.alert(res?.message || 'Payment recorded', res?.receiptNumbers?.length ? `Receipt ${res.receiptNumbers.join(', ')}` : undefined)
+      Alert.alert(res?.message || tr('Payment recorded'), res?.receiptNumbers?.length ? tr('Receipt {{join}}', { join: res.receiptNumbers.join(', ') }) : undefined)
     } catch (e) {
-      Alert.alert("Couldn't record the payment", errorText(e))
+      Alert.alert(tr('Couldn\'t record the payment'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -140,15 +141,15 @@ function PaymentForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknow
 
   return (
     <Card style={{ gap: space(3) }}>
-      {d.bills.length > 1 ? <SelectField label="Bill" value={billId} onChange={setBillId} options={billOptions(d, 'All open bills (oldest first)')} /> : null}
-      <Field label="Amount (₦)" value={amount} onChangeText={(t) => setAmount(formatAmountInput(t))} keyboardType="decimal-pad" placeholder="0" />
-      <SelectField label="Method" value={method} onChange={setMethod} options={PAYMENT_METHODS} />
-      <Field label="Bank / teller reference" value={reference} onChangeText={setReference} placeholder="Optional" autoCapitalize="characters" />
-      <DateField label="Date paid" value={paidAt} onChange={setPaidAt} />
-      <Button title={n > 0 ? `Record ${money(n)}` : 'Record payment'} loading={busy} disabled={n <= 0 || owing <= 0} onPress={() => void submit()} />
+      {d.bills.length > 1 ? <SelectField label={tr('Bill')} value={billId} onChange={setBillId} options={billOptions(d, 'All open bills (oldest first)')} /> : null}
+      <Field label={tr('Amount (₦)')} value={amount} onChangeText={(t) => setAmount(formatAmountInput(t))} keyboardType="decimal-pad" placeholder="0" />
+      <SelectField label={tr('Method')} value={method} onChange={setMethod} options={PAYMENT_METHODS} />
+      <Field label={tr('Bank / teller reference')} value={reference} onChangeText={setReference} placeholder={tr('Optional')} autoCapitalize="characters" />
+      <DateField label={tr('Date paid')} value={paidAt} onChange={setPaidAt} />
+      <Button title={n > 0 ? tr('Record {{value}}', { value: money(n) }) : tr('Record payment')} loading={busy} disabled={n <= 0 || owing <= 0} onPress={() => void submit()} />
       {owing <= 0 ? (
         <Txt variant="small" tone="muted">
-          Nothing is owing for this term.
+          {tr('Nothing is owing for this term.')}
         </Txt>
       ) : null}
     </Card>
@@ -166,9 +167,9 @@ function AdjustForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknown
   const submit = async () => {
     if (n <= 0 || !reason.trim()) return
     const ok = await confirm(
-      kind === 'discount' ? 'Give this discount?' : 'Add this charge?',
-      `${kind === 'discount' ? 'Reduce' : 'Increase'} ${d.student.fullname}'s fee by ${money(n)}: ${reason.trim()}.`,
-      'Apply',
+      kind === 'discount' ? tr('Give this discount?') : tr('Add this charge?'),
+      tr('{{value}} {{fullname}}\'s fee by {{value2}}: {{trim}}.', { value: kind === 'discount' ? tr('Reduce') : tr('Increase'), fullname: d.student.fullname, value2: money(n), trim: reason.trim() }),
+      tr('Apply'),
       false,
     )
     if (!ok) return
@@ -178,9 +179,9 @@ function AdjustForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknown
       await onDone()
       setAmount('')
       setReason('')
-      Alert.alert('Fee updated', 'The student’s balance is updated.')
+      Alert.alert(tr('Fee updated'), tr('The student’s balance is updated.'))
     } catch (e) {
-      Alert.alert("Couldn't change the fee", errorText(e))
+      Alert.alert(tr('Couldn\'t change the fee'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -188,9 +189,9 @@ function AdjustForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknown
 
   return (
     <Card style={{ gap: space(3) }}>
-      {d.bills.length > 1 ? <SelectField label="Bill" value={billId} onChange={setBillId} options={billOptions(d)} /> : null}
+      {d.bills.length > 1 ? <SelectField label={tr('Bill')} value={billId} onChange={setBillId} options={billOptions(d)} /> : null}
       <SelectField
-        label="Type"
+        label={tr('Type')}
         value={kind}
         onChange={(v) => setKind(v as 'discount' | 'charge')}
         options={[
@@ -198,9 +199,9 @@ function AdjustForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknown
           { label: 'Extra charge (increase fee)', value: 'charge' },
         ]}
       />
-      <Field label="Amount (₦)" value={amount} onChangeText={(t) => setAmount(formatAmountInput(t))} keyboardType="decimal-pad" placeholder="0" />
-      <Field label="Reason" value={reason} onChangeText={setReason} placeholder="e.g. Sibling discount, Excursion fee" />
-      <Button title="Apply to this student" variant="outline" loading={busy} disabled={n <= 0 || !reason.trim()} onPress={() => void submit()} />
+      <Field label={tr('Amount (₦)')} value={amount} onChangeText={(t) => setAmount(formatAmountInput(t))} keyboardType="decimal-pad" placeholder="0" />
+      <Field label={tr('Reason')} value={reason} onChangeText={setReason} placeholder={tr('e.g. Sibling discount, Excursion fee')} />
+      <Button title={tr('Apply to this student')} variant="outline" loading={busy} disabled={n <= 0 || !reason.trim()} onPress={() => void submit()} />
     </Card>
   )
 }
@@ -208,12 +209,12 @@ function AdjustForm({ d, onDone }: { d: Statement; onDone: () => Promise<unknown
 function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<unknown> }) {
   const c = useColors()
   const remove = async (what: 'payment' | 'fee change', path: string, detail: string) => {
-    if (!(await confirm(what === 'payment' ? 'Reverse this payment?' : 'Remove this fee change?', `${detail}\n\nThis can't be undone.`, what === 'payment' ? 'Reverse' : 'Remove'))) return
+    if (!(await confirm(what === 'payment' ? tr('Reverse this payment?') : tr('Remove this fee change?'), tr('{{detail}} This can\'t be undone.', { detail: detail }), what === 'payment' ? tr('Reverse') : tr('Remove')))) return
     try {
       await api.delete(path)
       await onChanged()
     } catch (e) {
-      Alert.alert("Couldn't do that", errorText(e))
+      Alert.alert(tr('Couldn\'t do that'), errorText(e))
     }
   }
   const divider = (i: number) => ({ borderTopWidth: i ? 1 : 0, borderTopColor: c.border, paddingVertical: space(2) })
@@ -221,9 +222,9 @@ function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<un
   return (
     <>
       <Card>
-        <Txt weight="semibold">Fee items</Txt>
+        <Txt weight="semibold">{tr('Fee items')}</Txt>
         {d.items.length === 0 ? (
-          <Txt tone="muted">No fee is set for this student this term.</Txt>
+          <Txt tone="muted">{tr('No fee is set for this student this term.')}</Txt>
         ) : (
           d.items.map((i, idx) => (
             <View key={i.id} style={[{ flexDirection: 'row', justifyContent: 'space-between', gap: space(3) }, divider(idx)]}>
@@ -236,7 +237,7 @@ function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<un
 
       {d.adjustments.length > 0 ? (
         <Card>
-          <Txt weight="semibold">Fee changes</Txt>
+          <Txt weight="semibold">{tr('Fee changes')}</Txt>
           {d.adjustments.map((a, idx) => {
             const amt = Number(a.amount)
             return (
@@ -251,7 +252,7 @@ function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<un
                   {amt < 0 ? '−' : '+'}
                   {money(Math.abs(amt))}
                 </Txt>
-                <Pressable onPress={() => void remove('fee change', `/staff/finance/adjustments/${a.id}`, `${a.reason}: ${money(Math.abs(amt))}`)} hitSlop={10} accessibilityLabel="Remove fee change">
+                <Pressable onPress={() => void remove('fee change', `/staff/finance/adjustments/${a.id}`, `${a.reason}: ${money(Math.abs(amt))}`)} hitSlop={10} accessibilityLabel={tr('Remove fee change')}>
                   <Ionicons name="trash-outline" size={18} color={c.muted} />
                 </Pressable>
               </View>
@@ -261,9 +262,9 @@ function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<un
       ) : null}
 
       <Card>
-        <Txt weight="semibold">Payments</Txt>
+        <Txt weight="semibold">{tr('Payments')}</Txt>
         {d.payments.length === 0 ? (
-          <Txt tone="muted">No payments this term.</Txt>
+          <Txt tone="muted">{tr('No payments this term.')}</Txt>
         ) : (
           d.payments.map((p, idx) => (
             <View key={p.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: space(2) }, divider(idx)]}>
@@ -278,7 +279,7 @@ function Breakdown({ d, onChanged }: { d: Statement; onChanged: () => Promise<un
               </View>
               <Txt weight="semibold">{money(p.amount)}</Txt>
               {p.canReverse ? (
-                <Pressable onPress={() => void remove('payment', `/staff/finance/payments/${p.id}`, `${money(p.amount)} ${methodLabel(p.method).toLowerCase()}${p.receiptNumber ? `, receipt ${p.receiptNumber}` : ''}`)} hitSlop={10} accessibilityLabel="Reverse payment">
+                <Pressable onPress={() => void remove('payment', `/staff/finance/payments/${p.id}`, `${money(p.amount)} ${methodLabel(p.method).toLowerCase()}${p.receiptNumber ? `, receipt ${p.receiptNumber}` : ''}`)} hitSlop={10} accessibilityLabel={tr('Reverse payment')}>
                   <Ionicons name="arrow-undo-outline" size={18} color={c.muted} />
                 </Pressable>
               ) : null}

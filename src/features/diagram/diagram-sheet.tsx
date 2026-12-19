@@ -10,6 +10,7 @@ import { Chips } from '@/features/teach/ui'
 import { GROUPS, H, TEMPLATES, W, svgDoc } from './diagrams'
 import type { Template, Vals } from './diagrams'
 
+import { tr } from '@/core/i18n'
 const defaults = (t: Template): Vals => Object.fromEntries(t.fields.map((f) => [f.key, f.def]))
 
 /**
@@ -39,7 +40,7 @@ export function DiagramSheet({ open, onClose, onAdd }: { open: boolean; onClose:
       onAdd(r.url)
       onClose()
     } catch (e) {
-      Alert.alert("Couldn't add the diagram", errorText(e))
+      Alert.alert(tr('Couldn\'t add the diagram'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -50,9 +51,9 @@ export function DiagramSheet({ open, onClose, onAdd }: { open: boolean; onClose:
       <SafeAreaView style={{ flex: 1, backgroundColor: c.appBg }} edges={['top', 'bottom']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), paddingVertical: space(3), gap: space(2) }}>
           <Txt variant="title" style={{ flex: 1 }}>
-            Add a diagram
+            {tr('Add a diagram')}
           </Txt>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('Close')}>
             <Ionicons name="close" size={26} color={c.text} />
           </Pressable>
         </View>
@@ -100,8 +101,8 @@ export function DiagramSheet({ open, onClose, onAdd }: { open: boolean; onClose:
         </ScrollView>
 
         <View style={{ flexDirection: 'row', gap: space(2), padding: space(4), paddingTop: space(2), borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.card }}>
-          <Button title="Cancel" variant="outline" onPress={onClose} style={{ flex: 1 }} />
-          <Button title="Add to question" onPress={() => void add()} loading={busy} style={{ flex: 1 }} />
+          <Button title={tr('Cancel')} variant="outline" onPress={onClose} style={{ flex: 1 }} />
+          <Button title={tr('Add to question')} onPress={() => void add()} loading={busy} style={{ flex: 1 }} />
         </View>
       </SafeAreaView>
     </Modal>

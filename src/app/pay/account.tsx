@@ -10,6 +10,7 @@ import { OptionSheet } from '@/core/picker'
 import { BANK, useBanks } from '@/features/pay/api'
 import type { MyAccount } from '@/features/pay/api'
 
+import { tr } from '@/core/i18n'
 /**
  * Add or change the salary account. The account name comes from the bank; the
  * staff member confirms with their password; the school approves it.
@@ -49,10 +50,10 @@ export default function SalaryAccountScreen() {
     try {
       const mine = (await api.post(BANK, { bankCode: bank.code, accountNumber, password })).data.data as MyAccount
       qc.setQueryData(['pay', 'account'], mine)
-      Alert.alert('Sent to your school', 'Your salary goes to this account once your school approves it.')
+      Alert.alert(tr('Sent to your school'), tr('Your salary goes to this account once your school approves it.'))
       router.back()
     } catch (e) {
-      Alert.alert("Couldn't save it", errorText(e))
+      Alert.alert(tr('Couldn\'t save it'), errorText(e))
     } finally {
       setSaving(false)
     }
@@ -63,11 +64,11 @@ export default function SalaryAccountScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.appBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
-        <Txt tone="muted">The account name comes from your bank. Your school approves the account before your salary is paid there.</Txt>
+        <Txt tone="muted">{tr('The account name comes from your bank. Your school approves the account before your salary is paid there.')}</Txt>
 
         <View style={{ gap: space(1.5) }}>
           <Txt variant="small" weight="medium" tone="muted">
-            Bank
+            {tr('Bank')}
           </Txt>
           <Pressable
             onPress={() => setPicking(true)}
@@ -79,17 +80,17 @@ export default function SalaryAccountScreen() {
             </Txt>
             <Ionicons name="chevron-down" size={18} color={c.muted} />
           </Pressable>
-          {banks.isError ? <Button title="Try again" variant="ghost" onPress={() => void banks.refetch()} style={{ alignSelf: 'flex-start', minHeight: 32 }} /> : null}
+          {banks.isError ? <Button title={tr('Try again')} variant="ghost" onPress={() => void banks.refetch()} style={{ alignSelf: 'flex-start', minHeight: 32 }} /> : null}
         </View>
 
         <View style={{ gap: space(1.5) }}>
           <Field
-            label="Account number"
+            label={tr('Account number')}
             value={accountNumber}
             onChangeText={(t) => setAccountNumber(t.replace(/\D/g, '').slice(0, 10))}
             keyboardType="number-pad"
             maxLength={10}
-            placeholder="10 digits"
+            placeholder={tr('10 digits')}
             error={resolveError || undefined}
             style={{ letterSpacing: 1 }}
           />
@@ -102,26 +103,26 @@ export default function SalaryAccountScreen() {
             </View>
           ) : checking ? (
             <Txt variant="small" tone="muted">
-              Checking with the bank…
+              {tr('Checking with the bank…')}
             </Txt>
           ) : null}
         </View>
 
         <View style={{ gap: space(1) }}>
-          <PasswordField label="Your Schola password" value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
+          <PasswordField label={tr('Your Schola password')} value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
           <Txt variant="small" tone="muted">
-            To confirm it’s really you.
+            {tr('To confirm it’s really you.')}
           </Txt>
         </View>
 
-        {resolved ? <Notice tone="primary" text={`Make sure "${resolved}" is your own account. Your salary will be paid there.`} /> : null}
+        {resolved ? <Notice tone="primary" text={tr('Make sure "{{resolved}}" is your own account. Your salary will be paid there.', { resolved: resolved })} /> : null}
 
-        <Button title="Send for approval" loading={saving} disabled={!resolved || !password} onPress={() => void save()} />
+        <Button title={tr('Send for approval')} loading={saving} disabled={!resolved || !password} onPress={() => void save()} />
       </ScrollView>
 
       <OptionSheet
         open={picking}
-        title="Choose your bank"
+        title={tr('Choose your bank')}
         searchable
         value={bank?.code ?? null}
         options={(banks.data?.banks ?? []).map((b) => ({ label: b.name, value: b.code }))}

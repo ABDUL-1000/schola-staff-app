@@ -16,6 +16,7 @@ import { CA_FIELD, EMPTY, savedScores, sheetPath, sheetRules } from '@/features/
 import type { Gradebook, ScoreRow, Scores } from '@/features/grading/api'
 import { useScoreDraft } from '@/features/grading/score-draft'
 
+import { tr } from '@/core/i18n'
 const MODE_LABEL = { MANUAL_ONLY: 'Typed scores', CBT_ONLY: '100% CBT', HYBRID: 'CBT + essay' } as const
 type InputRef = ComponentRef<typeof TextInput>
 const NUM_KEYBOARD = Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'
@@ -102,8 +103,8 @@ export default function ScoreSheetScreen() {
       const row = scores[s.studentId]
       if (!row) continue
       const bad = rules.caColumns.find((col) => row[CA_FIELD[col.slot]] > col.maxScore)
-      if (bad) return Alert.alert('Check the scores', `${s.fullname}: ${bad.name} can't be more than ${bad.maxScore}.`)
-      if (row.examCbtScore + row.examEssayScore > rules.examMax) return Alert.alert('Check the scores', `${s.fullname}: ${rules.examName} can't be more than ${rules.examMax}.`)
+      if (bad) return Alert.alert(tr('Check the scores'), tr('{{fullname}}: {{name}} can\'t be more than {{maxScore}}.', { fullname: s.fullname, name: bad.name, maxScore: bad.maxScore }))
+      if (row.examCbtScore + row.examEssayScore > rules.examMax) return Alert.alert(tr('Check the scores'), tr('{{fullname}}: {{examName}} can\'t be more than {{examMax}}.', { fullname: s.fullname, examName: rules.examName, examMax: rules.examMax }))
     }
     if (!allowIncomplete) {
       const incomplete = gb.students.map((s) => ({ name: s.fullname, missing: rules.missingFor(scores[s.studentId]) })).filter((s) => s.missing.length)
@@ -111,8 +112,8 @@ export default function ScoreSheetScreen() {
         const lines = incomplete.slice(0, 6).map((s) => `• ${s.name}: ${s.missing.join(', ')}`)
         if (incomplete.length > 6) lines.push(`…and ${incomplete.length - 6} more`)
         return Alert.alert(
-          `${incomplete.length} student${incomplete.length === 1 ? ' has' : 's have'} missing scores`,
-          `${lines.join('\n')}\n\nFill them in, or save anyway if a score really is 0.`,
+          tr('{{length}} student{{value}} missing scores', { length: incomplete.length, value: incomplete.length === 1 ? tr('has') : tr('s have') }),
+          tr('{{join}} Fill them in, or save anyway if a score really is 0.', { join: lines.join('\n') }),
           [
             { text: 'Go back', style: 'cancel' },
             { text: 'Save anyway', onPress: () => void save(true) },
@@ -130,42 +131,42 @@ export default function ScoreSheetScreen() {
       draft.clearAfterSave()
       await qc.invalidateQueries({ queryKey: ['gradebook', termId, classId, subjectId] })
       setEdits(null)
-      Alert.alert('Scores saved', 'Totals, grades and positions are updated.')
+      Alert.alert(tr('Scores saved'), tr('Totals, grades and positions are updated.'))
     } catch (e) {
       if ((e as APIError).statusCode !== 0) {
-        Alert.alert("Couldn't save the scores", errorText(e))
+        Alert.alert(tr('Couldn\'t save the scores'), errorText(e))
         return
       }
       // No internet: keep them on this phone and send them when the connection is back.
       await enqueue({ key: queueKey, label: `${title ?? 'Scores'} (${gb.students.length} students)`, method: 'post', url: path, body: updates })
       draft.clearAfterSave()
       setEdits(null)
-      Alert.alert('Saved on this phone', "You're offline. The scores will be sent to the school when you're back online.")
+      Alert.alert(tr('Saved on this phone'), tr('You\'re offline. The scores will be sent to the school when you\'re back online.'))
     } finally {
       setSaving(false)
     }
   }
 
   const syncCbt = async () => {
-    if (draft.hasUnsaved) return Alert.alert('Save first', 'Save your scores first, then bring in the CBT scores.')
+    if (draft.hasUnsaved) return Alert.alert(tr('Save first'), tr('Save your scores first, then bring in the CBT scores.'))
     setSyncing(true)
     try {
       const r = await api.post(`${path}/sync-cbt`)
       await qc.invalidateQueries({ queryKey: ['gradebook', termId, classId, subjectId] })
-      Alert.alert('CBT scores added', (r.data?.message as string) || 'Test and exam scores from CBT are in the sheet.')
+      Alert.alert(tr('CBT scores added'), (r.data?.message as string) || tr('Test and exam scores from CBT are in the sheet.'))
     } catch (e) {
-      Alert.alert("Couldn't add CBT scores", errorText(e, 'No CBT attempts found.'))
+      Alert.alert(tr('Couldn\'t add CBT scores'), errorText(e, 'No CBT attempts found.'))
     } finally {
       setSyncing(false)
     }
   }
 
-  if (sheet.isLoading) return <Loading label="Loading the score sheet…" />
+  if (sheet.isLoading) return <Loading label={tr('Loading the score sheet…')} />
   if (sheet.isError || !gb)
     return (
       <View style={{ flex: 1, backgroundColor: c.appBg, padding: space(4), gap: space(3) }}>
         <Notice tone="danger" text={errorText(sheet.error, "Couldn't load the score sheet")} />
-        <Button title="Try again" variant="outline" onPress={() => void sheet.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void sheet.refetch()} />
       </View>
     )
 
@@ -185,8 +186,8 @@ export default function ScoreSheetScreen() {
             tone={locked ? 'warning' : 'primary'}
             text={
               locked
-                ? `These results were published${gb.lock.publishedAt ? ` on ${shortDate(gb.lock.publishedAt)}` : ''} and are locked. If something is wrong, ask the school to reopen them.`
-                : 'The school reopened these results for corrections. Make your changes and save; the school publishes again.'
+                ? tr('These results were published{{value}} and are locked. If something is wrong, ask the school to reopen them.', { value: gb.lock.publishedAt ? tr('on {{value}}', { value: shortDate(gb.lock.publishedAt) }) : '' })
+                : tr('The school reopened these results for corrections. Make your changes and save; the school publishes again.')
             }
           />
         ) : null}
@@ -196,30 +197,30 @@ export default function ScoreSheetScreen() {
             <View style={{ flexDirection: 'row', gap: space(2) }}>
               <Ionicons name="time-outline" size={20} color={c.primary} />
               <View style={{ flex: 1 }}>
-                <Txt weight="semibold">You have unsaved scores</Txt>
+                <Txt weight="semibold">{tr('You have unsaved scores')}</Txt>
                 <Txt variant="small" tone="muted">
-                  {draft.offer.students} student{draft.offer.students === 1 ? '' : 's'}, last edited {new Date(draft.offer.editedAt).toLocaleString()}.
+                  {tr('{{students}} student{{value}}, last edited {{toLocaleString}}.', { students: draft.offer.students, value: draft.offer.students === 1 ? '' : 's', toLocaleString: new Date(draft.offer.editedAt).toLocaleString() })}
                 </Txt>
                 {draft.offer.outOfDate ? (
                   <Txt variant="small" tone="warning">
-                    Scores were saved after this, maybe on another device. Restoring replaces them with these older entries.
+                    {tr('Scores were saved after this, maybe on another device. Restoring replaces them with these older entries.')}
                   </Txt>
                 ) : null}
               </View>
             </View>
             <View style={{ flexDirection: 'row', gap: space(2) }}>
-              <Button title="Discard" variant="outline" onPress={draft.discard} style={{ flex: 1 }} />
-              <Button title="Restore" onPress={restore} style={{ flex: 1 }} />
+              <Button title={tr('Discard')} variant="outline" onPress={draft.discard} style={{ flex: 1 }} />
+              <Button title={tr('Restore')} onPress={restore} style={{ flex: 1 }} />
             </View>
           </Card>
         ) : null}
 
         {rules.mode !== 'MANUAL_ONLY' && !locked ? (
-          <Button title="Bring in CBT scores" variant="outline" loading={syncing} icon={<Ionicons name="sync" size={18} color={c.text} />} onPress={() => void syncCbt()} />
+          <Button title={tr('Bring in CBT scores')} variant="outline" loading={syncing} icon={<Ionicons name="sync" size={18} color={c.text} />} onPress={() => void syncCbt()} />
         ) : null}
 
         {gb.students.length === 0 ? (
-          <Notice text="No students are enrolled in this class." />
+          <Notice text={tr('No students are enrolled in this class.')} />
         ) : (
           gb.students.map((s, idx) => {
             const row = scores[s.studentId] ?? EMPTY
@@ -277,7 +278,7 @@ export default function ScoreSheetScreen() {
                   value={res.remark}
                   onChangeText={(t) => change(s.studentId, s.fullname, 'teacherRemark', t)}
                   editable={!locked}
-                  placeholder="Remark (fills in from the grade)"
+                  placeholder={tr('Remark (fills in from the grade)')}
                   placeholderTextColor={c.muted}
                   style={{ minHeight: 40, borderRadius: radius.sm, borderWidth: 1, borderColor: c.border, paddingHorizontal: space(3), color: c.text, fontFamily: fonts.regular, fontSize: 14, opacity: locked ? 0.6 : 1 }}
                 />
@@ -289,7 +290,7 @@ export default function ScoreSheetScreen() {
 
       {!locked && gb.students.length > 0 ? (
         <View style={{ padding: space(3), paddingBottom: space(6), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border, gap: space(2) }}>
-          {waiting && !edits ? <Notice tone="primary" text="Saved on this phone. They'll be sent to the school when you're back online." /> : null}
+          {waiting && !edits ? <Notice tone="primary" text={tr('Saved on this phone. They\'ll be sent to the school when you\'re back online.')} /> : null}
           {draft.status !== 'idle' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
               <Ionicons name={draft.status === 'local' ? 'cloud-offline-outline' : 'cloud-done-outline'} size={14} color={c.muted} />
@@ -302,7 +303,7 @@ export default function ScoreSheetScreen() {
               </Txt>
             </View>
           ) : null}
-          <Button title="Save scores" loading={saving} icon={<Ionicons name="save-outline" size={18} color={c.white} />} onPress={() => void save()} />
+          <Button title={tr('Save scores')} loading={saving} icon={<Ionicons name="save-outline" size={18} color={c.white} />} onPress={() => void save()} />
         </View>
       ) : null}
     </KeyboardAvoidingView>

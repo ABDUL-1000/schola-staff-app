@@ -8,6 +8,7 @@ import { Badge, Button, Card, Empty, Notice, Screen, Txt, useColors } from '@/co
 import { space } from '@/core/theme'
 import { SHEET_STATUS, useMyCourses, useRegistrations, useSemesters, useSheetsBoard, useTertiaryStatus } from './api'
 
+import { tr } from '@/core/i18n'
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
 /** Tertiary staff: the courses they teach this semester, plus advising and results approval if they do those. */
@@ -32,22 +33,22 @@ export function TertiaryCoursesScreen() {
       }}
     >
       <View>
-        <Txt variant="display">Courses</Txt>
-        <Txt tone="muted">Enter CA and exam scores for the courses you teach.</Txt>
+        <Txt variant="display">{tr('Courses')}</Txt>
+        <Txt tone="muted">{tr('Enter CA and exam scores for the courses you teach.')}</Txt>
       </View>
 
       <Card>
-        <SelectField label="Semester" value={semesterId} options={semesters.options} onChange={setSemesterId} />
+        <SelectField label={tr('Semester')} value={semesterId} options={semesters.options} onChange={setSemesterId} />
       </Card>
 
       {status?.adviser || status?.examOfficer ? (
         <Shortcut
           icon="people-outline"
-          title="Course advising"
+          title={tr('Course advising')}
           text={
             advising.data?.counts.SUBMITTED
-              ? `${advising.data.counts.SUBMITTED} registration${advising.data.counts.SUBMITTED === 1 ? '' : 's'} waiting for you`
-              : 'Check and approve students’ course registrations'
+              ? tr('{{SUBMITTED}} registration{{value}} waiting for you', { SUBMITTED: advising.data.counts.SUBMITTED, value: advising.data.counts.SUBMITTED === 1 ? '' : 's' })
+              : tr('Check and approve students’ course registrations')
           }
           count={advising.data?.counts.SUBMITTED ?? 0}
           onPress={() => router.push({ pathname: '/tertiary/advising', params: { semesterId } })}
@@ -56,13 +57,13 @@ export function TertiaryCoursesScreen() {
       {status?.examOfficer ? (
         <Shortcut
           icon="ribbon-outline"
-          title="Results approval"
+          title={tr('Results approval')}
           text={
             board.data?.counts.SUBMITTED
-              ? `${board.data.counts.SUBMITTED} course${board.data.counts.SUBMITTED === 1 ? '' : 's'} waiting for approval`
+              ? tr('{{SUBMITTED}} course{{value}} waiting for approval', { SUBMITTED: board.data.counts.SUBMITTED, value: board.data.counts.SUBMITTED === 1 ? '' : 's' })
               : board.data?.semester?.resultsReleased
-                ? 'Results are released to students'
-                : 'Approve scores and release results'
+                ? tr('Results are released to students')
+                : tr('Approve scores and release results')
           }
           count={board.data?.counts.SUBMITTED ?? 0}
           onPress={() => router.push({ pathname: '/tertiary/results', params: { semesterId } })}
@@ -70,20 +71,20 @@ export function TertiaryCoursesScreen() {
       ) : null}
 
       <Txt variant="title" style={{ marginTop: space(2) }}>
-        My courses{semester ? ` · ${semester.name}` : ''}
+        {tr('My courses{{value}}', { value: semester ? ` · ${semester.name}` : '' })}
       </Txt>
       {courses.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : courses.isError ? (
         <>
           <Notice tone="danger" text={errorText(courses.error, "Couldn't load your courses")} />
-          <Button title="Try again" variant="outline" onPress={() => void courses.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void courses.refetch()} />
         </>
       ) : !courses.data?.courses.length ? (
         <Empty
           icon={<Ionicons name="book-outline" size={36} color={c.muted} />}
-          title={semester ? 'No courses this semester' : 'No current semester'}
-          text={semester ? `You aren’t allocated to any course in ${semester.name}.` : 'Your school hasn’t set a current semester yet.'}
+          title={semester ? tr('No courses this semester') : tr('No current semester')}
+          text={semester ? tr('You aren’t allocated to any course in {{name}}.', { name: semester.name }) : tr('Your school hasn’t set a current semester yet.')}
         />
       ) : (
         courses.data.courses.map((co) => {
@@ -103,7 +104,7 @@ export function TertiaryCoursesScreen() {
                     {co.title}
                   </Txt>
                   <Txt variant="small" tone="muted">
-                    {co.students} student{co.students === 1 ? '' : 's'} · {co.creditUnits} units{co.isCoordinator ? ' · Coordinator' : ''}
+                    {tr('{{students}} student{{value}} · {{creditUnits}} units{{value2}}', { students: co.students, value: co.students === 1 ? '' : 's', creditUnits: co.creditUnits, value2: co.isCoordinator ? tr('· Coordinator') : '' })}
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -111,7 +112,7 @@ export function TertiaryCoursesScreen() {
                   <Ionicons name="chevron-forward" size={18} color={c.muted} />
                 </View>
               </View>
-              {co.status === 'DRAFT' && co.returnNote ? <Notice text={`Returned: ${co.returnNote}`} /> : null}
+              {co.status === 'DRAFT' && co.returnNote ? <Notice text={tr('Returned: {{returnNote}}', { returnNote: co.returnNote })} /> : null}
             </Card>
           )
         })

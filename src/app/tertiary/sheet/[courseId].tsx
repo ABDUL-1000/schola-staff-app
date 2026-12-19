@@ -13,6 +13,7 @@ import { fonts, radius, space } from '@/core/theme'
 import { SHEET_STATUS, gradeFor, useSheet, useTertiaryAction } from '@/features/tertiary/api'
 import type { Sheet } from '@/features/tertiary/api'
 
+import { tr } from '@/core/i18n'
 type Edit = { ca: string; exam: string; absent: boolean }
 type Edits = Record<string, Edit>
 type InputRef = ComponentRef<typeof TextInput>
@@ -25,13 +26,13 @@ export default function TertiarySheetScreen() {
   const sheet = useSheet(courseId, semesterId)
   const c = useColors()
 
-  if (sheet.isLoading) return <Loading label="Loading the score sheet…" />
+  if (sheet.isLoading) return <Loading label={tr('Loading the score sheet…')} />
   if (sheet.isError || !sheet.data)
     return (
       <View style={{ flex: 1, backgroundColor: c.appBg, padding: space(4), gap: space(3) }}>
         <Stack.Screen options={{ title: title || 'Score sheet' }} />
         <Notice tone="danger" text={errorText(sheet.error, "Couldn't load the score sheet")} />
-        <Button title="Try again" variant="outline" onPress={() => void sheet.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void sheet.refetch()} />
       </View>
     )
   // Remount when the sheet's status changes (e.g. after submit), so edits start from what's saved.
@@ -99,11 +100,11 @@ function SheetEditor({ data }: { data: Sheet }) {
   })
   const check = () => {
     if (ca < 0 || ca > 100) {
-      Alert.alert('Check the CA mark', 'CA must be out of a number between 0 and 100.')
+      Alert.alert(tr('Check the CA mark'), tr('CA must be out of a number between 0 and 100.'))
       return false
     }
     if (badRow) {
-      Alert.alert('Check the scores', `${badRow.name}: CA can't be more than ${ca} and exam can't be more than ${examMax}.`)
+      Alert.alert(tr('Check the scores'), tr('{{name}}: CA can\'t be more than {{ca}} and exam can\'t be more than {{examMax}}.', { name: badRow.name, ca: ca, examMax: examMax }))
       return false
     }
     return true
@@ -113,10 +114,10 @@ function SheetEditor({ data }: { data: Sheet }) {
     try {
       await save.mutateAsync(payload())
       await AsyncStorage.removeItem(draftKey)
-      if (!quiet) Alert.alert('Scores saved', `${entered} of ${data.rows.length} students have scores.`)
+      if (!quiet) Alert.alert(tr('Scores saved'), tr('{{entered}} of {{length}} students have scores.', { entered: entered, length: data.rows.length }))
       return true
     } catch (e) {
-      Alert.alert("Couldn't save the scores", errorText(e))
+      Alert.alert(tr('Couldn\'t save the scores'), errorText(e))
       return false
     }
   }
@@ -127,26 +128,26 @@ function SheetEditor({ data }: { data: Sheet }) {
     if (missing.length) {
       const names = missing.slice(0, 5).map((r) => `• ${r.name} (${r.matricNumber})`)
       if (missing.length > 5) names.push(`…and ${missing.length - 5} more`)
-      Alert.alert(`${missing.length} student${missing.length === 1 ? ' has' : 's have'} no score`, ['Enter their scores, or mark them absent, before submitting:', ...names].join('\n'))
+      Alert.alert(tr('{{length}} student{{value}} no score', { length: missing.length, value: missing.length === 1 ? tr('has') : tr('s have') }), ['Enter their scores, or mark them absent, before submitting:', ...names].join('\n'))
       return
     }
-    const ok = await confirm('Submit these scores?', "The exam officer will check and approve them. You can't change them after submitting unless they're returned.", 'Submit', false)
+    const ok = await confirm(tr('Submit these scores?'), tr('The exam officer will check and approve them. You can\'t change them after submitting unless they\'re returned.'), tr('Submit'), false)
     if (!ok) return
     if (dirty && !(await doSave(true))) return
     try {
       await submit.mutateAsync({})
-      Alert.alert('Scores submitted', 'The exam officer will review them.')
+      Alert.alert(tr('Scores submitted'), tr('The exam officer will review them.'))
     } catch (e) {
-      Alert.alert("Couldn't submit", errorText(e))
+      Alert.alert(tr('Couldn\'t submit'), errorText(e))
     }
   }
   const doDecide = async (action: 'approve' | 'return', reason?: string) => {
     try {
       await decide.mutateAsync({ action, note: reason })
       setNote(null)
-      Alert.alert(action === 'approve' ? 'Approved' : 'Returned to the lecturer', action === 'approve' ? `${data.course.code} scores are approved.` : 'They can correct the scores and submit again.')
+      Alert.alert(action === 'approve' ? tr('Approved') : tr('Returned to the lecturer'), action === 'approve' ? tr('{{code}} scores are approved.', { code: data.course.code }) : tr('They can correct the scores and submit again.'))
     } catch (e) {
-      Alert.alert('Something went wrong', errorText(e))
+      Alert.alert(tr('Something went wrong'), errorText(e))
     }
   }
 
@@ -168,29 +169,29 @@ function SheetEditor({ data }: { data: Sheet }) {
           <Badge label={st.label} tone={st.tone} />
         </View>
         <Txt variant="small" tone="muted">
-          {data.semester.name} · {data.course.creditUnits} units · {data.lecturers.map((l) => `${l.name}${l.isCoordinator ? ' (coordinator)' : ''}`).join(', ') || 'No lecturer allocated'}
+          {tr('{{name}} · {{creditUnits}} units · {{value}}', { name: data.semester.name, creditUnits: data.course.creditUnits, value: data.lecturers.map((l) => `${l.name}${l.isCoordinator ? ' (coordinator)' : ''}`).join(', ') || tr('No lecturer allocated') })}
         </Txt>
       </View>
 
-      {data.sheet.status === 'DRAFT' && data.sheet.returnNote ? <Notice text={`Returned by the exam officer: ${data.sheet.returnNote}`} /> : null}
-      {data.sheet.status === 'SUBMITTED' && !data.canApprove ? <Notice tone="primary" text={`Submitted${data.sheet.submittedBy ? ` by ${data.sheet.submittedBy}` : ''}. Waiting for the exam officer.`} /> : null}
-      {data.sheet.status === 'APPROVED' ? <Notice tone="success" text={`Approved${data.sheet.approvedBy ? ` by ${data.sheet.approvedBy}` : ''}.${data.semester.resultsReleased ? ' Students can see these results.' : ''}`} /> : null}
-      {data.canEdit && !data.canSubmit && data.sheet.status === 'DRAFT' ? <Txt variant="small" tone="muted">The course coordinator submits these scores to the exam officer.</Txt> : null}
+      {data.sheet.status === 'DRAFT' && data.sheet.returnNote ? <Notice text={tr('Returned by the exam officer: {{returnNote}}', { returnNote: data.sheet.returnNote })} /> : null}
+      {data.sheet.status === 'SUBMITTED' && !data.canApprove ? <Notice tone="primary" text={tr('Submitted{{value}}. Waiting for the exam officer.', { value: data.sheet.submittedBy ? tr('by {{submittedBy}}', { submittedBy: data.sheet.submittedBy }) : '' })} /> : null}
+      {data.sheet.status === 'APPROVED' ? <Notice tone="success" text={tr('Approved{{value}}.{{value2}}', { value: data.sheet.approvedBy ? tr('by {{approvedBy}}', { approvedBy: data.sheet.approvedBy }) : '', value2: data.semester.resultsReleased ? tr('Students can see these results.') : '' })} /> : null}
+      {data.canEdit && !data.canSubmit && data.sheet.status === 'DRAFT' ? <Txt variant="small" tone="muted">{tr('The course coordinator submits these scores to the exam officer.')}</Txt> : null}
 
       {offer ? (
         <Card style={{ borderWidth: 1, borderColor: c.primary }}>
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Ionicons name="time-outline" size={20} color={c.primary} />
             <View style={{ flex: 1 }}>
-              <Txt weight="semibold">You have unsaved scores</Txt>
+              <Txt weight="semibold">{tr('You have unsaved scores')}</Txt>
               <Txt variant="small" tone="muted">
-                Last edited {new Date(offer.at).toLocaleString()} on this phone.
+                {tr('Last edited {{toLocaleString}} on this phone.', { toLocaleString: new Date(offer.at).toLocaleString() })}
               </Txt>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Button
-              title="Discard"
+              title={tr('Discard')}
               variant="outline"
               style={{ flex: 1 }}
               onPress={() => {
@@ -199,7 +200,7 @@ function SheetEditor({ data }: { data: Sheet }) {
               }}
             />
             <Button
-              title="Restore"
+              title={tr('Restore')}
               style={{ flex: 1 }}
               onPress={() => {
                 // Only students still on the sheet.
@@ -213,7 +214,7 @@ function SheetEditor({ data }: { data: Sheet }) {
       ) : null}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-        <Txt>CA out of</Txt>
+        <Txt>{tr('CA out of')}</Txt>
         <TextInput
           value={caMax}
           onChangeText={(t) => setCaMax(t.replace(/[^\d]/g, '').slice(0, 3))}
@@ -223,7 +224,7 @@ function SheetEditor({ data }: { data: Sheet }) {
           style={{ width: 56, height: 40, borderRadius: radius.sm, borderWidth: 1, borderColor: ca > 100 ? c.danger : c.border, textAlign: 'center', color: c.text, fontFamily: fonts.semibold, fontSize: 16, backgroundColor: data.canEdit ? c.card : c.appBg }}
         />
         <Txt tone="muted" style={{ flex: 1 }}>
-          Exam out of {Math.max(0, examMax)}
+          {tr('Exam out of {{max}}', { max: Math.max(0, examMax) })}
         </Txt>
         <Txt variant="small" tone="muted">
           {entered}/{data.rows.length}
@@ -236,7 +237,7 @@ function SheetEditor({ data }: { data: Sheet }) {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Find a student or matric no."
+            placeholder={tr('Find a student or matric no.')}
             placeholderTextColor={c.muted}
             autoCorrect={false}
             style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}
@@ -256,7 +257,7 @@ function SheetEditor({ data }: { data: Sheet }) {
         contentContainerStyle={{ padding: space(4), paddingBottom: space(8) }}
         ItemSeparatorComponent={() => <View style={{ height: space(3) }} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={<Notice text={data.rows.length ? 'No student matches.' : 'No students yet. Students appear here once their course registration is approved.'} />}
+        ListEmptyComponent={<Notice text={data.rows.length ? tr('No student matches.') : tr('No students yet. Students appear here once their course registration is approved.')} />}
         renderItem={({ item: r, index }) => {
           const e = edits[r.studentId]
           const res = result(e)
@@ -282,7 +283,7 @@ function SheetEditor({ data }: { data: Sheet }) {
               </View>
               <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'flex-end' }}>
                 <ScoreBox
-                  label={`CA /${ca}`}
+                  label={tr('CA /{{ca}}', { ca: ca })}
                   value={e.ca}
                   bad={invalid(e.ca, ca)}
                   editable={data.canEdit && !e.absent}
@@ -291,7 +292,7 @@ function SheetEditor({ data }: { data: Sheet }) {
                   onNext={() => focusNext(`${r.studentId}:ca`)}
                 />
                 <ScoreBox
-                  label={`Exam /${Math.max(0, examMax)}`}
+                  label={tr('Exam /{{max}}', { max: Math.max(0, examMax) })}
                   value={e.exam}
                   bad={invalid(e.exam, examMax)}
                   editable={data.canEdit && !e.absent}
@@ -304,18 +305,18 @@ function SheetEditor({ data }: { data: Sheet }) {
                   onPress={() => set(r.studentId, { absent: !e.absent })}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: e.absent, disabled: !data.canEdit }}
-                  accessibilityLabel={`${r.name} absent`}
+                  accessibilityLabel={tr('{{name}} absent', { name: r.name })}
                   style={{ height: 44, paddingHorizontal: space(3), borderRadius: radius.sm, borderWidth: 1, borderColor: e.absent ? c.danger : c.border, backgroundColor: e.absent ? c.dangerSoft : c.card, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: data.canEdit ? 1 : 0.6 }}
                 >
                   <Ionicons name={e.absent ? 'checkbox' : 'square-outline'} size={16} color={e.absent ? c.danger : c.muted} />
                   <Txt variant="small" tone={e.absent ? 'danger' : 'muted'}>
-                    Absent
+                    {tr('Absent')}
                   </Txt>
                 </Pressable>
               </View>
               {invalid(e.ca, ca) || invalid(e.exam, examMax) ? (
                 <Txt variant="small" tone="danger">
-                  CA is out of {ca} and exam is out of {examMax}.
+                  {tr('CA is out of {{ca}} and exam is out of {{examMax}}.', { ca: ca, examMax: examMax })}
                 </Txt>
               ) : null}
             </Card>
@@ -329,32 +330,32 @@ function SheetEditor({ data }: { data: Sheet }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }}>
               <Ionicons name="phone-portrait-outline" size={14} color={c.muted} />
               <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-                Unsaved scores are kept on this phone. Press Save when you’re done.
+                {tr('Unsaved scores are kept on this phone. Press Save when you’re done.')}
               </Txt>
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             {data.canEdit ? (
-              <Button title="Save" variant={data.canSubmit ? 'outline' : 'primary'} loading={save.isPending} disabled={busy || !dirty} onPress={() => void doSave()} style={{ flex: 1 }} />
+              <Button title={tr('Save')} variant={data.canSubmit ? 'outline' : 'primary'} loading={save.isPending} disabled={busy || !dirty} onPress={() => void doSave()} style={{ flex: 1 }} />
             ) : null}
-            {data.canSubmit ? <Button title="Submit" loading={submit.isPending} disabled={busy || !data.rows.length} onPress={() => void doSubmit()} style={{ flex: 1 }} /> : null}
+            {data.canSubmit ? <Button title={tr('Submit')} loading={submit.isPending} disabled={busy || !data.rows.length} onPress={() => void doSubmit()} style={{ flex: 1 }} /> : null}
             {data.canApprove ? (
               <>
-                <Button title="Return" variant="outline" disabled={busy} onPress={() => setNote('return')} style={{ flex: 1 }} />
-                <Button title="Approve" loading={decide.isPending} disabled={busy} onPress={() => void doDecide('approve')} style={{ flex: 1 }} />
+                <Button title={tr('Return')} variant="outline" disabled={busy} onPress={() => setNote('return')} style={{ flex: 1 }} />
+                <Button title={tr('Approve')} loading={decide.isPending} disabled={busy} onPress={() => void doDecide('approve')} style={{ flex: 1 }} />
               </>
             ) : null}
-            {data.canReopen ? <Button title="Reopen for correction" variant="outline" disabled={busy} onPress={() => setNote('reopen')} style={{ flex: 1 }} /> : null}
+            {data.canReopen ? <Button title={tr('Reopen for correction')} variant="outline" disabled={busy} onPress={() => setNote('reopen')} style={{ flex: 1 }} /> : null}
           </View>
         </View>
       ) : null}
 
       <NoteDialog
         open={note !== null}
-        title={note === 'reopen' ? 'Reopen approved results?' : 'Return to the lecturer'}
-        message={note === 'reopen' ? 'They go back to the lecturer for correction. Students keep seeing released results until they’re approved again.' : 'Say what needs to change.'}
-        placeholder={note === 'reopen' ? 'Reason' : 'What needs to change'}
-        confirmText={note === 'reopen' ? 'Reopen' : 'Return'}
+        title={note === 'reopen' ? tr('Reopen approved results?') : tr('Return to the lecturer')}
+        message={note === 'reopen' ? tr('They go back to the lecturer for correction. Students keep seeing released results until they’re approved again.') : tr('Say what needs to change.')}
+        placeholder={note === 'reopen' ? tr('Reason') : tr('What needs to change')}
+        confirmText={note === 'reopen' ? tr('Reopen') : tr('Return')}
         loading={decide.isPending}
         onClose={() => setNote(null)}
         onSubmit={(t) => void doDecide('return', t)}

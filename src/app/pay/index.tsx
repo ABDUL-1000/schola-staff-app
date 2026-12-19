@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { STATUS, monthName, naira, payslipSummary, usePayslips, useSalaryAccount } from '@/features/pay/api'
 import { SalaryAccountCard } from '@/features/pay/salary-account-card'
 
+import { tr } from '@/core/i18n'
 /** Pay & payslips: the salary account and every month's pay. */
 export default function PayScreen() {
   const c = useColors()
@@ -26,23 +27,23 @@ export default function PayScreen() {
       <SalaryAccountCard />
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: space(2) }}>
-        <Txt variant="title">Pay history</Txt>
+        <Txt variant="title">{tr('Pay history')}</Txt>
         {paidThisYear > 0 ? (
           <Txt variant="small" tone="muted">
-            Paid in {year}: <Txt variant="small" weight="semibold">{naira(paidThisYear)}</Txt>
+            {tr('Paid in {{year}}:', { year: year })}{' '}<Txt variant="small" weight="semibold">{naira(paidThisYear)}</Txt>
           </Txt>
         ) : null}
       </View>
 
       {slips.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : slips.isError ? (
         <>
           <Notice tone="danger" text={errorText(slips.error, "Couldn't load your pay history")} />
-          <Button title="Try again" variant="outline" onPress={() => void slips.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void slips.refetch()} />
         </>
       ) : !slips.data?.length ? (
-        <Empty icon={<Ionicons name="receipt-outline" size={36} color={c.muted} />} title="No payslips yet" text="Your payslip shows here once your school runs payroll." />
+        <Empty icon={<Ionicons name="receipt-outline" size={36} color={c.muted} />} title={tr('No payslips yet')} text={tr('Your payslip shows here once your school runs payroll.')} />
       ) : (
         slips.data.map((p) => (
           <Card key={p.id} onPress={() => router.push({ pathname: '/pay/[id]', params: { id: p.id } })}>

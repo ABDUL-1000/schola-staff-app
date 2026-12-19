@@ -6,6 +6,7 @@ import { Badge, Button, Card, Empty, Notice, Screen, Txt, useColors } from '@/co
 import { space } from '@/core/theme'
 import { quizState, useMyQuizzes } from '@/features/teach/api'
 
+import { tr } from '@/core/i18n'
 /** The teacher's CBT quizzes: students play them in the Practice Arena. */
 export default function QuizzesScreen() {
   const c = useColors()
@@ -13,22 +14,22 @@ export default function QuizzesScreen() {
   const quizzes = q.data?.exams ?? []
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
-      <Txt tone="muted">Set a quiz for your class. Students take it as a timed CBT and see their score and the solutions once you release results.</Txt>
-      <Button title="New quiz" icon={<Ionicons name="add" size={18} color={c.white} />} onPress={() => router.push('/quizzes/new')} />
+      <Txt tone="muted">{tr('Set a quiz for your class. Students take it as a timed CBT and see their score and the solutions once you release results.')}</Txt>
+      <Button title={tr('New quiz')} icon={<Ionicons name="add" size={18} color={c.white} />} onPress={() => router.push('/quizzes/new')} />
       <View style={{ flexDirection: 'row', gap: space(2) }}>
-        <Button title="Curriculum" variant="outline" style={{ flex: 1 }} icon={<Ionicons name="library-outline" size={16} color={c.text} />} onPress={() => router.push('/curriculum')} />
-        <Button title="Past questions" variant="outline" style={{ flex: 1 }} icon={<Ionicons name="school-outline" size={16} color={c.text} />} onPress={() => router.push('/past-questions')} />
+        <Button title={tr('Curriculum')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="library-outline" size={16} color={c.text} />} onPress={() => router.push('/curriculum')} />
+        <Button title={tr('Past questions')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="school-outline" size={16} color={c.text} />} onPress={() => router.push('/past-questions')} />
       </View>
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>
           <Notice tone="danger" text={errorText(q.error, "Couldn't load your quizzes")} />
-          <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
         </>
       ) : !quizzes.length ? (
-        <Empty icon={<Ionicons name="game-controller-outline" size={36} color={c.muted} />} title="No quizzes yet" text="Create one, then add questions you write, AI questions or WAEC/JAMB past questions." />
+        <Empty icon={<Ionicons name="game-controller-outline" size={36} color={c.muted} />} title={tr('No quizzes yet')} text={tr('Create one, then add questions you write, AI questions or WAEC/JAMB past questions.')} />
       ) : (
         quizzes.map((x) => {
           const st = quizState(x)
@@ -46,9 +47,7 @@ export default function QuizzesScreen() {
                     {x.subject.name} · {x.class.name}
                   </Txt>
                   <Txt variant="small" tone="muted">
-                    {x._count.questions} question{x._count.questions === 1 ? '' : 's'}
-                    {x.allocatedTime ? ` · ${x.allocatedTime} min` : ''}
-                    {x.publishResults ? ' · results out' : ''}
+                    {tr('{{questions}} question{{value}}{{value2}}{{value3}}', { questions: x._count.questions, value: x._count.questions === 1 ? '' : 's', value2: x.allocatedTime ? tr('· {{allocatedTime}} min', { allocatedTime: x.allocatedTime }) : '', value3: x.publishResults ? tr('· results out') : '' })}
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>

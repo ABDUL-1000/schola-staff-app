@@ -8,6 +8,7 @@ import { Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } from '@/
 import { space } from '@/core/theme'
 import { isSchoolAdmin, useProfile } from '@/features/profile/api'
 
+import { tr } from '@/core/i18n'
 interface FormClass {
   id: string
   name: string
@@ -31,17 +32,17 @@ export default function AttendanceScreen() {
 
   return (
     <Screen refreshing={classes.isRefetching} onRefresh={() => void classes.refetch()}>
-      <Txt variant="display">Attendance</Txt>
+      <Txt variant="display">{tr('Attendance')}</Txt>
       <Txt tone="muted">{"Take the register, even without internet. It syncs when you're back online."}</Txt>
 
-      {queue.pending.length > 0 && <Notice text={`${queue.pending.length} waiting to sync${queue.syncing ? ' (sending now…)' : ''}.`} />}
+      {queue.pending.length > 0 && <Notice text={tr('{{length}} waiting to sync{{value}}.', { length: queue.pending.length, value: queue.syncing ? tr('(sending now…)') : '' })} />}
       {queue.failed.map((f) => (
         <Card key={f.id} style={{ borderLeftWidth: 4, borderLeftColor: c.danger }}>
           <Txt weight="medium">{f.label}</Txt>
           <Txt variant="small" tone="danger">
-            Not saved: {f.error}
+            {tr('Not saved:')}{' '}{f.error}
           </Txt>
-          <Button title="Dismiss" variant="ghost" onPress={() => void dismissFailed(f.id)} />
+          <Button title={tr('Dismiss')} variant="ghost" onPress={() => void dismissFailed(f.id)} />
         </Card>
       ))}
 
@@ -50,16 +51,16 @@ export default function AttendanceScreen() {
       ) : classes.isError ? (
         <Notice tone="danger" text={errorText(classes.error)} />
       ) : !mine.length && !others.length ? (
-        <Empty title="No form class" text="You can take the register for classes where you're the form teacher." />
+        <Empty title={tr('No form class')} text={tr('You can take the register for classes where you\'re the form teacher.')} />
       ) : (
         <>
-          {others.length ? <Heading text={mine.length ? 'Your classes' : 'You are not form teacher of any class'} /> : null}
+          {others.length ? <Heading text={mine.length ? tr('Your classes') : tr('You are not form teacher of any class')} /> : null}
           {mine.map((cl) => (
             <ClassRow key={cl.id} cl={cl} />
           ))}
           {others.length ? (
             <>
-              <Heading text="Other classes (admin)" />
+              <Heading text={tr('Other classes (admin)')} />
               {others.map((cl) => (
                 <ClassRow key={cl.id} cl={cl} />
               ))}
@@ -92,7 +93,7 @@ function ClassRow({ cl }: { cl: FormClass }) {
             {cl.name}
           </Txt>
           <Txt variant="small" tone="muted">
-            {cl._count?.students ?? 0} students{cl.isMine === false && cl.formMaster ? ` · ${cl.formMaster}` : ''}
+            {tr('{{value}} students{{value2}}', { value: cl._count?.students ?? 0, value2: cl.isMine === false && cl.formMaster ? ` · ${cl.formMaster}` : '' })}
           </Txt>
         </View>
         <Ionicons name="chevron-forward" size={18} color={c.muted} />

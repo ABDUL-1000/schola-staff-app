@@ -9,6 +9,7 @@ import { enqueue } from '@/core/offline-queue'
 import { Button, Notice, Txt, useColors } from '@/core/ui'
 import { fonts, radius, size, space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 interface Row {
   student: { id: string; fullname: string; regNumber: string | null }
@@ -113,15 +114,15 @@ export default function RegisterScreen() {
             </Pressable>
           ))}
         </View>
-        {offline && <Notice text="You're offline. Changes will be saved on this phone and sent later." />}
-        {register.data?.cached && <Notice tone="primary" text="Showing the class list saved on this phone. Earlier marks for this day aren't shown." />}
+        {offline && <Notice text={tr('You\'re offline. Changes will be saved on this phone and sent later.')} />}
+        {register.data?.cached && <Notice tone="primary" text={tr('Showing the class list saved on this phone. Earlier marks for this day aren\'t shown.')} />}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Txt variant="small" tone="muted">
             {counts.map((s) => `${s.n} ${s.key.toLowerCase()}`).join(' · ')}
           </Txt>
           <Pressable onPress={() => setEdits(Object.fromEntries(rows.map((r) => [r.student.id, 'PRESENT' as Status])))}>
             <Txt tone="primary" weight="medium">
-              All present
+              {tr('All present')}
             </Txt>
           </Pressable>
         </View>
@@ -129,7 +130,7 @@ export default function RegisterScreen() {
 
       {register.isLoading ? (
         <Txt tone="muted" style={{ textAlign: 'center', marginTop: space(10) }}>
-          Loading the class…
+          {tr('Loading the class…')}
         </Txt>
       ) : register.isError ? (
         <View style={{ paddingHorizontal: space(4) }}>
@@ -176,7 +177,7 @@ export default function RegisterScreen() {
 
       <View style={{ padding: space(4), gap: space(2), backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.border }}>
         {message && <Notice tone={message.tone} text={message.text} />}
-        <Button title={offline ? 'Save on this phone' : 'Save register'} onPress={() => void save()} loading={saving} disabled={!rows.length} />
+        <Button title={offline ? tr('Save on this phone') : tr('Save register')} onPress={() => void save()} loading={saving} disabled={!rows.length} />
       </View>
     </View>
   )

@@ -8,6 +8,7 @@ import type { AppNotification } from '@/core/notifications'
 import { Empty, Loading, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 
+import { tr } from '@/core/i18n'
 const ago = (iso: string) => {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
   if (s < 60) return 'just now'
@@ -60,14 +61,14 @@ export default function NotificationsScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.appBg }}>
       <View style={{ paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2), flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
-          <Txt variant="display">Notifications</Txt>
+          <Txt variant="display">{tr('Notifications')}</Txt>
           <Txt tone="muted">{unread ? `${unread} unread` : "You're all caught up"}</Txt>
         </View>
         {unread > 0 && (
           <Pressable onPress={() => readAll.mutate()} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: space(2) }}>
             <Ionicons name="checkmark-done" size={18} color={c.primary} />
             <Txt tone="primary" weight="medium">
-              Mark all read
+              {tr('Mark all read')}
             </Txt>
           </Pressable>
         )}
@@ -82,7 +83,7 @@ export default function NotificationsScreen() {
           contentContainerStyle={{ padding: space(4), gap: space(2), flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={c.primary} />}
           onEndReached={() => list.hasNextPage && void list.fetchNextPage()}
-          ListEmptyComponent={<Empty icon={<Ionicons name="notifications-off-outline" size={36} color={c.muted} />} title="No notifications yet" text="Approvals, reminders and payments will show up here." />}
+          ListEmptyComponent={<Empty icon={<Ionicons name="notifications-off-outline" size={36} color={c.muted} />} title={tr('No notifications yet')} text={tr('Approvals, reminders and payments will show up here.')} />}
         />
       )}
     </SafeAreaView>

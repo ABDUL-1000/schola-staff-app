@@ -1,4 +1,4 @@
-import { Image, Pressable, View, useColorScheme } from 'react-native'
+import { I18nManager, Image, Pressable, View, useColorScheme } from 'react-native'
 import { router } from 'expo-router'
 import type { Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
@@ -8,6 +8,7 @@ import { space } from '@/core/theme'
 import { useProfile } from '@/features/profile/api'
 import { BRAND } from '@/core/brand'
 
+import { tr } from '@/core/i18n'
 export type IconName = React.ComponentProps<typeof Ionicons>['name']
 
 /** A titled card of menu rows (More tab, My account). */
@@ -41,7 +42,7 @@ export function Item({ icon, label, hint, to, warn }: { icon: IconName; label: s
           {hint}
         </Txt>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={c.muted} />
+      <Ionicons name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={c.muted} />
     </Pressable>
   )
 }
@@ -78,5 +79,5 @@ export function MyAvatar({ size = 40 }: { size?: number }) {
 /** The Schola wordmark, navy text in light mode and white in dark mode. */
 export function Logo({ height = 26 }: { height?: number }) {
   const dark = useColorScheme() === 'dark'
-  return <Image source={dark ? BRAND.wordmarkOnDark : BRAND.wordmark} style={{ height, width: height * BRAND.ratio.wordmark }} resizeMode="contain" accessibilityLabel="Schola" />
+  return <Image source={dark ? BRAND.wordmarkOnDark : BRAND.wordmark} style={{ height, width: height * BRAND.ratio.wordmark }} resizeMode="contain" accessibilityLabel={tr('Schola')} />
 }

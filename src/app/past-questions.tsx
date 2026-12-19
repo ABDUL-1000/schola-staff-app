@@ -10,6 +10,7 @@ import { EXAM_LABEL, addQuestions, fromPast, usePastFacets, usePastQuestions, us
 import type { PastQuestion } from '@/features/teach/api'
 import { Chips, QuestionView } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 /**
  * WAEC / NECO / BECE / JAMB / Post-UTME past questions with answers and solutions.
  * Opened from a quiz (?examId=), questions can be ticked and added to it.
@@ -57,16 +58,16 @@ export default function PastQuestionsScreen() {
   const addPicked = async () => {
     try {
       await add.mutateAsync([...picked.values()])
-      Alert.alert(`${picked.size} question${picked.size === 1 ? '' : 's'} added`, undefined, [{ text: 'OK', onPress: () => router.back() }])
+      Alert.alert(tr('{{size}} question{{value}} added', { size: picked.size, value: picked.size === 1 ? '' : 's' }), undefined, [{ text: 'OK', onPress: () => router.back() }])
     } catch (e) {
-      Alert.alert("Couldn't add them", errorText(e))
+      Alert.alert(tr('Couldn\'t add them'), errorText(e))
     }
   }
 
   if (facets.isFetched && !facets.data?.total) {
     return (
       <Screen edges={['bottom']}>
-        <Empty icon={<Ionicons name="school-outline" size={36} color={c.muted} />} title="The question bank is empty" text="Past questions show here once they’re loaded into Schola." />
+        <Empty icon={<Ionicons name="school-outline" size={36} color={c.muted} />} title={tr('The question bank is empty')} text={tr('Past questions show here once they’re loaded into Schola.')} />
       </Screen>
     )
   }
@@ -75,14 +76,14 @@ export default function PastQuestionsScreen() {
   const pg = list.data?.pagination
   return (
     <Screen edges={['bottom']} refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
-      {picking ? <Notice tone="primary" text="Tick questions to add them to your quiz." /> : null}
+      {picking ? <Notice tone="primary" text={tr('Tick questions to add them to your quiz.')} /> : null}
       <Chips options={['', ...bodies]} value={body} onChange={(v) => { setBody(v); setTopic(''); setPage(1) }} label={(v) => (v ? EXAM_LABEL[v] ?? v : 'All exams')} />
       <Card>
-        <SelectField label="Subject" value={subject} options={subjects} onChange={(v) => { setSubject(v); setTopic(''); setPage(1) }} searchable={subjects.length > 8} />
+        <SelectField label={tr('Subject')} value={subject} options={subjects} onChange={(v) => { setSubject(v); setTopic(''); setPage(1) }} searchable={subjects.length > 8} />
         {topics.length > 1 ? (
           <>
             <Txt variant="small" weight="medium" tone="muted">
-              Topic
+              {tr('Topic')}
             </Txt>
             <Chips options={['', ...topics.map((t) => t.topic)]} value={topic} onChange={(v) => { setTopic(v); setPage(1) }} label={(v) => (v ? v : 'All topics')} />
           </>
@@ -94,7 +95,7 @@ export default function PastQuestionsScreen() {
             onChangeText={setSearch}
             onSubmitEditing={() => { setQ(search.trim()); setPage(1) }}
             returnKeyType="search"
-            placeholder="Search question text"
+            placeholder={tr('Search question text')}
             placeholderTextColor={c.muted}
             style={{ flex: 1, minHeight: 44, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}
           />
@@ -107,15 +108,15 @@ export default function PastQuestionsScreen() {
       </Card>
 
       {list.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : list.isError ? (
         <Notice tone="danger" text={errorText(list.error, "Couldn't load questions")} />
       ) : !rows.length ? (
-        <Empty title="No questions match" text="Try another exam, topic or search." />
+        <Empty title={tr('No questions match')} text={tr('Try another exam, topic or search.')} />
       ) : (
         <>
           <Txt variant="small" tone="muted">
-            {pg?.totalDocs ?? rows.length} question{pg?.totalDocs === 1 ? '' : 's'}
+            {tr('{{value}} question{{value2}}', { value: pg?.totalDocs ?? rows.length, value2: pg?.totalDocs === 1 ? '' : 's' })}
           </Txt>
           {rows.map((x, i) => {
             const keys = Object.keys(x.options).sort()
@@ -160,7 +161,7 @@ export default function PastQuestionsScreen() {
                       </Pressable>
                     ) : !usable ? (
                       <Txt variant="small" tone="muted">
-                        No answer key, can’t be added.
+                        {tr('No answer key, can’t be added.')}
                       </Txt>
                     ) : null}
                   </View>
@@ -169,13 +170,13 @@ export default function PastQuestionsScreen() {
             )
           })}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
-            <Button title="Previous" variant="outline" disabled={page <= 1} onPress={() => setPage((p) => p - 1)} style={{ flex: 1 }} />
-            <Button title="Next" variant="outline" disabled={!pg?.hasNextPage} onPress={() => setPage((p) => p + 1)} style={{ flex: 1 }} />
+            <Button title={tr('Previous')} variant="outline" disabled={page <= 1} onPress={() => setPage((p) => p - 1)} style={{ flex: 1 }} />
+            <Button title={tr('Next')} variant="outline" disabled={!pg?.hasNextPage} onPress={() => setPage((p) => p + 1)} style={{ flex: 1 }} />
           </View>
         </>
       )}
 
-      {picking ? <Button title={picked.size ? `Add ${picked.size} to the quiz` : 'Tick questions to add'} disabled={!picked.size} loading={add.isPending} onPress={() => void addPicked()} /> : null}
+      {picking ? <Button title={picked.size ? tr('Add {{size}} to the quiz', { size: picked.size }) : tr('Tick questions to add')} disabled={!picked.size} loading={add.isPending} onPress={() => void addPicked()} /> : null}
     </Screen>
   )
 }

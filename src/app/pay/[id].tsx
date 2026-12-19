@@ -7,6 +7,7 @@ import { radius, space } from '@/core/theme'
 import { STATUS, day, lineAmount, lineLabel, monthName, naira, payslipText, usePayslips } from '@/features/pay/api'
 import type { PayLine } from '@/features/pay/api'
 
+import { tr } from '@/core/i18n'
 /** One month's payslip. */
 export default function PayslipScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -16,7 +17,7 @@ export default function PayslipScreen() {
   const p = slips.data?.find((s) => s.id === id)
 
   if (slips.isLoading) return <Loading />
-  if (!p) return <Empty icon={<Ionicons name="receipt-outline" size={36} color={c.muted} />} title="Payslip not found" text="Go back and pull down to refresh." />
+  if (!p) return <Empty icon={<Ionicons name="receipt-outline" size={36} color={c.muted} />} title={tr('Payslip not found')} text={tr('Go back and pull down to refresh.')} />
 
   const title = `${monthName(p.month)} ${p.year}`
   return (
@@ -24,50 +25,48 @@ export default function PayslipScreen() {
       <Stack.Screen options={{ title }} />
 
       <Card style={{ alignItems: 'center', gap: space(1) }}>
-        <Txt tone="muted">Net pay</Txt>
+        <Txt tone="muted">{tr('Net pay')}</Txt>
         <Txt variant="display" tone="primary" weight="bold">
           {naira(p.netPay)}
         </Txt>
         <Badge label={STATUS[p.status].label} tone={STATUS[p.status].tone} />
         {p.status === 'PAID' ? (
           <Txt variant="small" tone="muted" style={{ textAlign: 'center' }}>
-            Paid {day(p.paymentDate)}
-            {p.bank ? ` to ${p.bank.accountName}, ${p.bank.bankName} ${p.bank.accountNumber}` : ''}
-            {p.paidVia === 'WALLET' ? ' (bank transfer through Schola)' : ''}
+            {tr('Paid {{value}}{{value2}}{{value3}}', { value: day(p.paymentDate), value2: p.bank ? tr('to {{accountName}}, {{bankName}} {{accountNumber}}', { accountName: p.bank.accountName, bankName: p.bank.bankName, accountNumber: p.bank.accountNumber }) : '', value3: p.paidVia === 'WALLET' ? tr('(bank transfer through Schola)') : '' })}
           </Txt>
         ) : p.status === 'PROCESSING' ? (
           <Txt variant="small" tone="muted" style={{ textAlign: 'center' }}>
-            Your school has sent it. It usually reaches your bank within minutes.
+            {tr('Your school has sent it. It usually reaches your bank within minutes.')}
           </Txt>
         ) : null}
       </Card>
 
-      {p.status === 'HELD' ? <Notice tone="warning" text={`Your school delayed this salary.${p.holdReason ? ` Reason: ${p.holdReason}` : ''}`} /> : null}
-      {p.note ? <Notice tone="primary" text={`Note from your school: ${p.note}`} /> : null}
+      {p.status === 'HELD' ? <Notice tone="warning" text={tr('Your school delayed this salary.{{value}}', { value: p.holdReason ? tr('Reason: {{holdReason}}', { holdReason: p.holdReason }) : '' })} /> : null}
+      {p.note ? <Notice tone="primary" text={tr('Note from your school: {{note}}', { note: p.note })} /> : null}
 
       <Card>
-        <Section title="Earnings" />
-        <Row label="Basic salary" value={naira(p.baseAmount)} />
+        <Section title={tr('Earnings')} />
+        <Row label={tr('Basic salary')} value={naira(p.baseAmount)} />
         {(p.allowances ?? []).map((l, i) => (
           <Row key={i} label={lineLabel(l)} value={naira(lineAmount(l, p.baseAmount))} />
         ))}
         <View style={{ borderTopWidth: 1, borderTopColor: c.border, paddingTop: space(2) }}>
-          <Row label="Gross pay" value={naira(p.grossPay)} strong />
+          <Row label={tr('Gross pay')} value={naira(p.grossPay)} strong />
         </View>
       </Card>
 
-      <Lines title="Deductions" lines={p.deductions} base={p.baseAmount} sign="−" tone="danger" />
-      <Lines title="Bonuses this month" lines={p.bonuses} base={p.baseAmount} sign="+" tone="success" />
+      <Lines title={tr('Deductions')} lines={p.deductions} base={p.baseAmount} sign="−" tone="danger" />
+      <Lines title={tr('Bonuses this month')} lines={p.bonuses} base={p.baseAmount} sign="+" tone="success" />
 
       <View style={{ backgroundColor: c.primarySoft, borderRadius: radius.lg, padding: space(4), flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Txt variant="title">Net pay</Txt>
+        <Txt variant="title">{tr('Net pay')}</Txt>
         <Txt variant="title" tone="primary">
           {naira(p.netPay)}
         </Txt>
       </View>
 
       <Button
-        title="Share payslip"
+        title={tr('Share payslip')}
         variant="outline"
         icon={<Ionicons name="share-outline" size={18} color={c.text} />}
         onPress={() => void Share.share({ title: `Payslip: ${title}`, message: payslipText(p, session?.user.name) })}

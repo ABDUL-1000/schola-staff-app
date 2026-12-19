@@ -11,6 +11,7 @@ import { useTeaching } from '@/features/grading/api'
 import { SCHEME_SOURCE, classLevelOf, generateScheme, useCurriculumSubjects, useLevels, useScheme } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
 
+import { tr } from '@/core/i18n'
 /** The scheme of work (NERDC-based) week by week, with a shortcut to set a quiz on any topic. */
 export default function CurriculumScreen() {
   const c = useColors()
@@ -42,7 +43,7 @@ export default function CurriculumScreen() {
       await generateScheme({ classLevel, subject, term })
       await qc.invalidateQueries({ queryKey: ['curriculum'] })
     } catch (e) {
-      Alert.alert("Couldn't draft the scheme", errorText(e))
+      Alert.alert(tr('Couldn\'t draft the scheme'), errorText(e))
     } finally {
       setDrafting(false)
     }
@@ -51,29 +52,29 @@ export default function CurriculumScreen() {
   return (
     <Screen edges={['bottom']} refreshing={scheme.isRefetching} onRefresh={() => void scheme.refetch()}>
       <Card>
-        <SelectField label="Class level" value={classLevel} options={(levels.data ?? []).map((l) => ({ value: l.classLevel, label: l.classLevel }))} onChange={setClassLevel} />
-        <SelectField label="Subject" value={subject} options={subjectOptions} onChange={setSubject} searchable={subjectOptions.length > 8} />
+        <SelectField label={tr('Class level')} value={classLevel} options={(levels.data ?? []).map((l) => ({ value: l.classLevel, label: l.classLevel }))} onChange={setClassLevel} />
+        <SelectField label={tr('Subject')} value={subject} options={subjectOptions} onChange={setSubject} searchable={subjectOptions.length > 8} />
         <Chips options={[1, 2, 3]} value={term} onChange={setTerm} label={(t) => `${['First', 'Second', 'Third'][t - 1]} term`} />
       </Card>
 
       {scheme.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : scheme.isError ? (
         <Notice tone="danger" text={errorText(scheme.error, "Couldn't load the scheme")} />
       ) : !s ? (
         <>
-          <Empty icon={<Ionicons name="library-outline" size={36} color={c.muted} />} title="No scheme of work yet" text={`There’s no ${subject} scheme for ${classLevel}, term ${term}. AI can draft one from the NERDC curriculum.`} />
-          <Button title={drafting ? 'Drafting…' : 'Draft with AI'} loading={drafting} icon={<Ionicons name="sparkles" size={16} color={c.white} />} onPress={() => void draft()} />
+          <Empty icon={<Ionicons name="library-outline" size={36} color={c.muted} />} title={tr('No scheme of work yet')} text={tr('There’s no {{subject}} scheme for {{classLevel}}, term {{term}}. AI can draft one from the NERDC curriculum.', { subject: subject, classLevel: classLevel, term: term })} />
+          <Button title={drafting ? tr('Drafting…') : tr('Draft with AI')} loading={drafting} icon={<Ionicons name="sparkles" size={16} color={c.white} />} onPress={() => void draft()} />
         </>
       ) : (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Badge label={SCHEME_SOURCE[s.source].label} tone={SCHEME_SOURCE[s.source].tone} />
             <Txt variant="small" tone="muted">
-              {s.weeks.length} weeks
+              {tr('{{length}} weeks', { length: s.weeks.length })}
             </Txt>
           </View>
-          {s.source === 'AI_GENERATED' ? <Notice text="Drafted by AI. Check it against your copy of the curriculum." /> : null}
+          {s.source === 'AI_GENERATED' ? <Notice text={tr('Drafted by AI. Check it against your copy of the curriculum.')} /> : null}
           {s.weeks.map((w) => {
             const isOpen = open === w.weekNumber
             return (
@@ -99,7 +100,7 @@ export default function CurriculumScreen() {
                     {w.learningObjectives.length ? (
                       <>
                         <Txt variant="small" weight="semibold">
-                          By the end, students should be able to:
+                          {tr('By the end, students should be able to:')}
                         </Txt>
                         {w.learningObjectives.map((o) => (
                           <Txt key={o} variant="small" tone="muted">
@@ -111,7 +112,7 @@ export default function CurriculumScreen() {
                     {w.suggestedActivities.length ? (
                       <>
                         <Txt variant="small" weight="semibold">
-                          Activities
+                          {tr('Activities')}
                         </Txt>
                         {w.suggestedActivities.map((a) => (
                           <Txt key={a} variant="small" tone="muted">
@@ -121,7 +122,7 @@ export default function CurriculumScreen() {
                       </>
                     ) : null}
                     <Button
-                      title="Set a quiz on this topic"
+                      title={tr('Set a quiz on this topic')}
                       variant="outline"
                       icon={<Ionicons name="game-controller-outline" size={16} color={c.text} />}
                       onPress={() => router.push({ pathname: '/quizzes/new', params: { topic: w.topic, subject } })}

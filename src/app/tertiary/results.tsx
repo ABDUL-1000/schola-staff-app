@@ -10,6 +10,7 @@ import { fonts, radius, space } from '@/core/theme'
 import { SHEET_STATUS, useSemesters, useSheetsBoard, useTertiaryAction } from '@/features/tertiary/api'
 import type { SheetStatus } from '@/features/tertiary/api'
 
+import { tr } from '@/core/i18n'
 const FILTERS: SheetStatus[] = ['SUBMITTED', 'DRAFT', 'APPROVED']
 
 /** Exam officer: every course's score sheet, approval, and releasing a semester's results. */
@@ -32,26 +33,26 @@ export default function ResultsApprovalScreen() {
     const sem = d?.semester
     if (!sem) return
     const ok = sem.resultsReleased
-      ? await confirm('Hide results from students?', 'Students will stop seeing this semester’s results until you release them again.', 'Hide results')
+      ? await confirm(tr('Hide results from students?'), tr('Students will stop seeing this semester’s results until you release them again.'), tr('Hide results'))
       : await confirm(
-          `Release ${sem.name} results?`,
-          `${approved} of ${total} courses are approved. Students will see their approved results, GPA and CGPA. Courses approved later show up as they’re approved.`,
-          'Release',
+          tr('Release {{name}} results?', { name: sem.name }),
+          tr('{{approved}} of {{total}} courses are approved. Students will see their approved results, GPA and CGPA. Courses approved later show up as they’re approved.', { approved: approved, total: total }),
+          tr('Release'),
           false,
         )
     if (!ok) return
     try {
       await release.mutateAsync({ id: sem.id, released: !sem.resultsReleased })
-      Alert.alert(sem.resultsReleased ? 'Results hidden' : 'Results released', sem.resultsReleased ? 'Students no longer see them.' : 'Students can now see their results.')
+      Alert.alert(sem.resultsReleased ? tr('Results hidden') : tr('Results released'), sem.resultsReleased ? tr('Students no longer see them.') : tr('Students can now see their results.'))
     } catch (e) {
-      Alert.alert('Something went wrong', errorText(e))
+      Alert.alert(tr('Something went wrong'), errorText(e))
     }
   }
 
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <Card>
-        <SelectField label="Semester" value={semesterId} options={semesters.options} onChange={setSemesterId} />
+        <SelectField label={tr('Semester')} value={semesterId} options={semesters.options} onChange={setSemesterId} />
       </Card>
 
       {d?.semester ? (
@@ -60,10 +61,10 @@ export default function ResultsApprovalScreen() {
           <View style={{ flex: 1 }}>
             <Txt weight="semibold">{d.semester.resultsReleased ? 'Released to students' : 'Not released yet'}</Txt>
             <Txt variant="small" tone="muted">
-              {approved} of {total} courses approved
+              {tr('{{approved}} of {{total}} courses approved', { approved: approved, total: total })}
             </Txt>
           </View>
-          <Button title={d.semester.resultsReleased ? 'Hide' : 'Release'} variant={d.semester.resultsReleased ? 'outline' : 'primary'} loading={release.isPending} onPress={() => void toggleRelease()} />
+          <Button title={d.semester.resultsReleased ? tr('Hide') : tr('Release')} variant={d.semester.resultsReleased ? 'outline' : 'primary'} loading={release.isPending} onPress={() => void toggleRelease()} />
         </Card>
       ) : null}
 
@@ -89,21 +90,21 @@ export default function ResultsApprovalScreen() {
       {total > 6 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), backgroundColor: c.card, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, paddingHorizontal: space(3) }}>
           <Ionicons name="search" size={18} color={c.muted} />
-          <TextInput value={search} onChangeText={setSearch} placeholder="Course code or title" placeholderTextColor={c.muted} autoCorrect={false} style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }} />
+          <TextInput value={search} onChangeText={setSearch} placeholder={tr('Course code or title')} placeholderTextColor={c.muted} autoCorrect={false} style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }} />
         </View>
       ) : null}
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>
           <Notice tone="danger" text={errorText(q.error, "Couldn't load the score sheets")} />
-          <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
         </>
       ) : !d?.semester ? (
-        <Empty title="No current semester" text="The school sets it under Academic setup → Semesters." />
+        <Empty title={tr('No current semester')} text={tr('The school sets it under Academic setup → Semesters.')} />
       ) : !sheets.length ? (
-        <Empty icon={<Ionicons name="ribbon-outline" size={36} color={c.muted} />} title={status === 'SUBMITTED' && total ? 'Nothing waiting' : 'Nothing here'} text={total ? undefined : 'No courses have students or lecturers this semester yet.'} />
+        <Empty icon={<Ionicons name="ribbon-outline" size={36} color={c.muted} />} title={status === 'SUBMITTED' && total ? tr('Nothing waiting') : tr('Nothing here')} text={total ? undefined : tr('No courses have students or lecturers this semester yet.')} />
       ) : (
         sheets.map((x) => {
           const st = SHEET_STATUS[x.status]
@@ -116,11 +117,11 @@ export default function ResultsApprovalScreen() {
                     {x.title}
                   </Txt>
                   <Txt variant="small" tone="muted" numberOfLines={1}>
-                    {x.students} students · {x.lecturers.join(', ') || 'No lecturer allocated'}
+                    {tr('{{students}} students · {{value}}', { students: x.students, value: x.lecturers.join(', ') || tr('No lecturer allocated') })}
                   </Txt>
                   {x.status === 'SUBMITTED' && x.submittedBy ? (
                     <Txt variant="small" tone="warning">
-                      Submitted by {x.submittedBy}
+                      {tr('Submitted by {{submittedBy}}', { submittedBy: x.submittedBy })}
                     </Txt>
                   ) : null}
                 </View>

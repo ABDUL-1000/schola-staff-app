@@ -8,6 +8,7 @@ import { space } from '@/core/theme'
 import { code128, frontLines, idCardHtml, initialsOf, normalize, returnNote, schoolPlace, textOn, useIdCard } from '@/features/id-card/card'
 import type { IdCardData, IdTemplate } from '@/features/id-card/card'
 
+import { tr } from '@/core/i18n'
 /** The staff member's ID card: front and back, download as PDF, print. */
 export default function IdCardScreen() {
   const c = useColors()
@@ -20,7 +21,7 @@ export default function IdCardScreen() {
     return (
       <Screen edges={['bottom']}>
         <Notice tone="danger" text={errorText(card.error, "Couldn't load your ID card")} />
-        <Button title="Try again" variant="outline" onPress={() => void card.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void card.refetch()} />
       </Screen>
     )
 
@@ -29,7 +30,7 @@ export default function IdCardScreen() {
   if (d.person.locked)
     return (
       <Screen edges={['bottom']}>
-        <Empty icon={<Ionicons name="lock-closed-outline" size={36} color={c.warning} />} title="Your ID card isn't ready yet" text={d.message ?? 'Ask the school office about your ID card.'} />
+        <Empty icon={<Ionicons name="lock-closed-outline" size={36} color={c.warning} />} title={tr('Your ID card isn\'t ready yet')} text={d.message ?? tr('Ask the school office about your ID card.')} />
       </Screen>
     )
 
@@ -37,16 +38,16 @@ export default function IdCardScreen() {
   return (
     <Screen edges={['bottom']} refreshing={card.isRefetching} onRefresh={() => void card.refetch()}>
       <View style={{ alignItems: 'center', paddingVertical: space(2) }}>
-        <Pressable onPress={() => setSide(side === 'front' ? 'back' : 'front')} accessibilityRole="button" accessibilityLabel={`ID card ${side}. Tap to turn it over.`}>
+        <Pressable onPress={() => setSide(side === 'front' ? 'back' : 'front')} accessibilityRole="button" accessibilityLabel={tr('ID card {{side}}. Tap to turn it over.', { side: side })}>
           {side === 'front' ? <Front d={d} t={t} /> : <Back d={d} t={t} />}
         </Pressable>
         <Txt variant="small" tone="muted" style={{ marginTop: space(2) }}>
-          Tap the card to see the {side === 'front' ? 'back' : 'front'}.
+          {tr('Tap the card to see the {{value}}.', { value: side === 'front' ? 'back' : 'front' })}
         </Txt>
       </View>
 
       <Button
-        title="Download PDF"
+        title={tr('Download PDF')}
         loading={busy}
         icon={<Ionicons name="download-outline" size={18} color={c.white} />}
         onPress={async () => {
@@ -56,7 +57,7 @@ export default function IdCardScreen() {
           setBusy(false)
         }}
       />
-      <Button title="Print" variant="outline" icon={<Ionicons name="print-outline" size={18} color={c.text} />} onPress={() => void printHtml(html)} />
+      <Button title={tr('Print')} variant="outline" icon={<Ionicons name="print-outline" size={18} color={c.text} />} onPress={() => void printHtml(html)} />
 
       <Card>
         <Txt weight="semibold">{t.staffTitle}</Txt>
@@ -68,7 +69,7 @@ export default function IdCardScreen() {
         ))}
       </Card>
       <Txt variant="small" tone="muted">
-        Something wrong on your card, like your photo or name? Your photo and emergency contact are in Settings → Profile. For anything else, ask the school office.
+        {tr('Something wrong on your card, like your photo or name? Your photo and emergency contact are in Settings → Profile. For anything else, ask the school office.')}
       </Txt>
     </Screen>
   )
@@ -145,7 +146,7 @@ function Back({ d, t }: { d: IdCardData; t: IdTemplate }) {
       {t.fields.emergency && d.person.emergencyName ? (
         <View>
           <Txt weight="bold" style={{ color: p, fontSize: 11 }}>
-            In an emergency
+            {tr('In an emergency')}
           </Txt>
           <Txt style={{ color: '#111827', fontSize: 11 }}>{d.person.emergencyName}</Txt>
           <Txt style={small}>{d.person.emergencyPhone ?? ''}</Txt>

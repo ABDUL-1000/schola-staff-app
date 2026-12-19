@@ -10,6 +10,7 @@ import { fonts, radius, space } from '@/core/theme'
 import { REG_STATUS, levelLabel, useRegistrations, useSemesters, useTertiaryAction } from '@/features/tertiary/api'
 import type { RegStatus } from '@/features/tertiary/api'
 
+import { tr } from '@/core/i18n'
 const FILTERS: RegStatus[] = ['SUBMITTED', 'APPROVED', 'REJECTED', 'DRAFT']
 
 /** Level advisers (their levels) and the exam officer (everyone): approve students' course registrations. */
@@ -25,24 +26,24 @@ export default function AdvisingScreen() {
   const d = q.data
 
   const doApproveAll = async () => {
-    const ok = await confirm('Approve all submitted registrations?', 'Registrations with a problem (missing carry-over, too many units, prerequisite not passed) are left for you to check.', 'Approve', false)
+    const ok = await confirm(tr('Approve all submitted registrations?'), tr('Registrations with a problem (missing carry-over, too many units, prerequisite not passed) are left for you to check.'), tr('Approve'), false)
     if (!ok) return
     try {
       const r = await approveAll.mutateAsync({ semesterId: semesterId || undefined })
       Alert.alert(
-        `${r.approved} registration${r.approved === 1 ? '' : 's'} approved`,
-        r.skipped.length ? `Not approved, need your attention:\n${r.skipped.slice(0, 5).join('\n')}${r.skipped.length > 5 ? '\n…' : ''}` : undefined,
+        tr('{{approved}} registration{{value}} approved', { approved: r.approved, value: r.approved === 1 ? '' : 's' }),
+        r.skipped.length ? tr('Not approved, need your attention: {{join}}{{value}}', { join: r.skipped.slice(0, 5).join('\n'), value: r.skipped.length > 5 ? '\n…' : '' }) : undefined,
       )
     } catch (e) {
-      Alert.alert("Couldn't approve", errorText(e))
+      Alert.alert(tr('Couldn\'t approve'), errorText(e))
     }
   }
 
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
-      {d?.advises.length ? <Txt tone="muted">You advise {d.advises.join('; ')}.</Txt> : null}
+      {d?.advises.length ? <Txt tone="muted">{tr('You advise {{join}}.', { join: d.advises.join('; ') })}</Txt> : null}
       <Card>
-        <SelectField label="Semester" value={semesterId} options={semesters.options} onChange={setSemesterId} />
+        <SelectField label={tr('Semester')} value={semesterId} options={semesters.options} onChange={setSemesterId} />
       </Card>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
@@ -69,29 +70,29 @@ export default function AdvisingScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Name or matric no."
+          placeholder={tr('Name or matric no.')}
           placeholderTextColor={c.muted}
           autoCorrect={false}
           style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}
         />
       </View>
 
-      {d?.semester && !d.semester.registrationOpen ? <Txt variant="small" tone="muted">Registration is closed for {d.semester.name}.</Txt> : null}
+      {d?.semester && !d.semester.registrationOpen ? <Txt variant="small" tone="muted">{tr('Registration is closed for {{name}}.', { name: d.semester.name })}</Txt> : null}
       {(d?.counts.SUBMITTED ?? 0) > 0 ? (
-        <Button title="Approve all that are fine" loading={approveAll.isPending} icon={<Ionicons name="checkmark-done" size={18} color={c.white} />} onPress={() => void doApproveAll()} />
+        <Button title={tr('Approve all that are fine')} loading={approveAll.isPending} icon={<Ionicons name="checkmark-done" size={18} color={c.white} />} onPress={() => void doApproveAll()} />
       ) : null}
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>
           <Notice tone="danger" text={errorText(q.error, "Couldn't load registrations")} />
-          <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
         </>
       ) : !d?.semester ? (
-        <Empty title="No current semester" text="Your school hasn’t set a current semester yet." />
+        <Empty title={tr('No current semester')} text={tr('Your school hasn’t set a current semester yet.')} />
       ) : !d.registrations.length ? (
-        <Empty icon={<Ionicons name="checkmark-done-outline" size={36} color={c.muted} />} title={status === 'SUBMITTED' ? 'Nothing waiting' : 'No registrations here'} text={status === 'SUBMITTED' ? 'All caught up. New registrations show here when students submit them.' : undefined} />
+        <Empty icon={<Ionicons name="checkmark-done-outline" size={36} color={c.muted} />} title={status === 'SUBMITTED' ? tr('Nothing waiting') : tr('No registrations here')} text={status === 'SUBMITTED' ? tr('All caught up. New registrations show here when students submit them.') : undefined} />
       ) : (
         d.registrations.map((r) => {
           const st = REG_STATUS[r.status]
@@ -109,7 +110,7 @@ export default function AdvisingScreen() {
                     {r.programme}
                   </Txt>
                   <Txt variant="small" tone={r.carryovers ? 'warning' : 'muted'}>
-                    {r.courses} courses · {r.totalUnits} units{r.carryovers ? ` · ${r.carryovers} carry-over${r.carryovers === 1 ? '' : 's'}` : ''}
+                    {tr('{{courses}} courses · {{totalUnits}} units{{value}}', { courses: r.courses, totalUnits: r.totalUnits, value: r.carryovers ? tr('· {{carryovers}} carry-over{{value}}', { carryovers: r.carryovers, value: r.carryovers === 1 ? '' : 's' }) : '' })}
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>

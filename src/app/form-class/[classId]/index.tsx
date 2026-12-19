@@ -7,6 +7,7 @@ import { Badge, Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } f
 import { radius, space } from '@/core/theme'
 import { useClassStudents, useFormClass } from '@/features/form-class/api'
 
+import { tr } from '@/core/i18n'
 /** A form teacher's class: the students in it, and buttons to add one or many. */
 export default function FormClassScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>()
@@ -37,15 +38,15 @@ export default function FormClassScreen() {
         <Card style={{ gap: space(2) }}>
           <Txt variant="title">{info.data.name}</Txt>
           <Txt tone="muted">
-            {info.data._count?.students ?? list.length} student{(info.data._count?.students ?? list.length) === 1 ? '' : 's'}
+            {tr('{{value}} student{{value2}}', { value: info.data._count?.students ?? list.length, value2: (info.data._count?.students ?? list.length) === 1 ? '' : 's' })}
           </Txt>
           {canEdit ? (
             <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(1) }}>
-              <Button title="Add a student" style={{ flex: 1 }} icon={<Ionicons name="person-add-outline" size={18} color="#fff" />} onPress={() => router.push(`/form-class/${classId}/add`)} />
-              <Button title="Add many" variant="outline" style={{ flex: 1 }} icon={<Ionicons name="people-outline" size={18} color={c.primary} />} onPress={() => router.push(`/form-class/${classId}/import`)} />
+              <Button title={tr('Add a student')} style={{ flex: 1 }} icon={<Ionicons name="person-add-outline" size={18} color="#fff" />} onPress={() => router.push(`/form-class/${classId}/add`)} />
+              <Button title={tr('Add many')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="people-outline" size={18} color={c.primary} />} onPress={() => router.push(`/form-class/${classId}/import`)} />
             </View>
           ) : (
-            <Txt variant="small" tone="muted">You can see this class but only its form teacher or an admin can add students.</Txt>
+            <Txt variant="small" tone="muted">{tr('You can see this class but only its form teacher or an admin can add students.')}</Txt>
           )}
         </Card>
       ) : null}
@@ -55,12 +56,12 @@ export default function FormClassScreen() {
         <TextInput
           value={typed}
           onChangeText={setTyped}
-          placeholder="Search by name or reg. number"
+          placeholder={tr('Search by name or reg. number')}
           placeholderTextColor={c.muted}
           style={{ flex: 1, color: c.text, fontSize: 15 }}
           autoCorrect={false}
           returnKeyType="search"
-          accessibilityLabel="Search students"
+          accessibilityLabel={tr('Search students')}
         />
       </View>
 
@@ -69,7 +70,7 @@ export default function FormClassScreen() {
       ) : students.error ? (
         <Notice tone="danger" text={errorText(students.error, 'Could not load the students')} />
       ) : !list.length ? (
-        <Empty title={search ? 'No match' : 'No students yet'} text={search ? 'Try another name or number.' : canEdit ? 'Add your students one by one, or many at once from a list or Excel file.' : undefined} />
+        <Empty title={search ? tr('No match') : tr('No students yet')} text={search ? tr('Try another name or number.') : canEdit ? tr('Add your students one by one, or many at once from a list or Excel file.') : undefined} />
       ) : (
         list.map((s) => {
           const g = s.guardians?.[0]
@@ -84,7 +85,7 @@ export default function FormClassScreen() {
               </Txt>
               {g ? (
                 <Txt variant="small" tone="muted" numberOfLines={1}>
-                  Parent: {[g.firstName, g.lastName].filter(Boolean).join(' ')}{g.phone ? ` · ${g.phone}` : ''}
+                  {tr('Parent: {{join}}{{value}}', { join: [g.firstName, g.lastName].filter(Boolean).join(' '), value: g.phone ? ` · ${g.phone}` : '' })}
                 </Txt>
               ) : null}
             </Card>

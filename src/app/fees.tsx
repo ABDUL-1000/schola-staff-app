@@ -10,6 +10,7 @@ import { useTerms } from '@/features/grading/api'
 import { useProfile } from '@/features/profile/api'
 import { STATUS_FILTERS, isBursar, money, statusOf, useBalances, useClassFees, useFinanceClasses } from '@/features/fees/api'
 
+import { tr } from '@/core/i18n'
 type Mode = 'class' | 'school'
 
 /** Student fees: the form teacher's class (read only) and, for bursars, every student. */
@@ -28,14 +29,14 @@ export default function FeesScreen() {
     <Screen edges={['bottom']}>
       {bursar ? (
         <View style={{ flexDirection: 'row', gap: space(2) }}>
-          <Segment label="All students" on={current === 'school'} onPress={() => setMode('school')} />
-          <Segment label="My class" on={current === 'class'} onPress={() => setMode('class')} />
+          <Segment label={tr('All students')} on={current === 'school'} onPress={() => setMode('school')} />
+          <Segment label={tr('My class')} on={current === 'class'} onPress={() => setMode('class')} />
         </View>
       ) : null}
       <Card>
-        <SelectField label="Term" value={termId} options={terms.options} onChange={setTermPick} placeholder="Choose a term" />
+        <SelectField label={tr('Term')} value={termId} options={terms.options} onChange={setTermPick} placeholder={tr('Choose a term')} />
       </Card>
-      {!termId ? <Notice text="Your school hasn't set up a term yet." /> : current === 'school' ? <SchoolFees termId={termId} /> : <ClassFeesView termId={termId} bursar={bursar} />}
+      {!termId ? <Notice text={tr('Your school hasn\'t set up a term yet.')} /> : current === 'school' ? <SchoolFees termId={termId} /> : <ClassFeesView termId={termId} bursar={bursar} />}
     </Screen>
   )
 }
@@ -64,13 +65,13 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
       <TextInput
         value={value}
         onChangeText={onChange}
-        placeholder="Search name or reg. number"
+        placeholder={tr('Search name or reg. number')}
         placeholderTextColor={c.muted}
         autoCorrect={false}
         style={{ flex: 1, minHeight: 46, color: c.text, fontFamily: fonts.regular, fontSize: 16 }}
       />
       {value ? (
-        <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityLabel="Clear search">
+        <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityLabel={tr('Clear search')}>
           <Ionicons name="close-circle" size={18} color={c.muted} />
         </Pressable>
       ) : null}
@@ -93,7 +94,7 @@ function StudentRow({ name, sub, owing, paid, status, onPress }: { name: string;
             {sub}
           </Txt>
           <Txt variant="small" tone="muted">
-            Paid {money(paid)}
+            {tr('Paid {{value}}', { value: money(paid) })}
           </Txt>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -135,16 +136,16 @@ function ClassFeesView({ termId, bursar }: { termId: string; bursar: boolean }) 
   const q = useClassFees(termId, classId)
   const data = q.data
 
-  if (q.isLoading) return <Txt tone="muted">Loading…</Txt>
+  if (q.isLoading) return <Txt tone="muted">{tr('Loading…')}</Txt>
   if (q.isError)
     return (
       <>
         <Notice tone="danger" text={errorText(q.error, "Couldn't load your class fees")} />
-        <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+        <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
       </>
     )
   if (!data?.className)
-    return <Empty icon={<Ionicons name="people-outline" size={36} color={c.muted} />} title="You're not a form teacher" text="Class fee status shows here for the class you lead." />
+    return <Empty icon={<Ionicons name="people-outline" size={36} color={c.muted} />} title={tr('You\'re not a form teacher')} text={tr('Class fee status shows here for the class you lead.')} />
 
   const s = search.trim().toLowerCase()
   const rows = data.students.filter((r) => !s || r.fullname.toLowerCase().includes(s) || (r.regNumber ?? '').toLowerCase().includes(s))
@@ -157,11 +158,11 @@ function ClassFeesView({ termId, bursar }: { termId: string; bursar: boolean }) 
     <>
       {(data.classes?.length ?? 0) > 1 ? (
         <Card>
-          <SelectField label="Class" value={data.classId ?? null} onChange={setClassId} options={(data.classes ?? []).map((cl) => ({ label: cl.name, value: cl.id }))} />
+          <SelectField label={tr('Class')} value={data.classId ?? null} onChange={setClassId} options={(data.classes ?? []).map((cl) => ({ label: cl.name, value: cl.id }))} />
         </Card>
       ) : null}
       <Txt tone="muted">
-        {data.className} · {fullyPaid} of {data.students.length} fully paid
+        {tr('{{className}} · {{fullyPaid}} of {{length}} fully paid', { className: data.className, fullyPaid: fullyPaid, length: data.students.length })}
       </Txt>
       <Summary
         items={[
@@ -172,7 +173,7 @@ function ClassFeesView({ termId, bursar }: { termId: string; bursar: boolean }) 
       />
       <SearchBox value={search} onChange={setSearch} />
       {rows.length === 0 ? (
-        <Txt tone="muted">No students match.</Txt>
+        <Txt tone="muted">{tr('No students match.')}</Txt>
       ) : (
         rows.map((r) => (
           <StudentRow
@@ -212,7 +213,7 @@ function SchoolFees({ termId }: { termId: string }) {
       <View style={{ flexDirection: 'row', gap: space(2) }}>
         <View style={{ flex: 1 }}>
           <SelectField
-            label="Class"
+            label={tr('Class')}
             value={classId}
             onChange={(v) => {
               setClassId(v)
@@ -223,7 +224,7 @@ function SchoolFees({ termId }: { termId: string }) {
         </View>
         <View style={{ flex: 1 }}>
           <SelectField
-            label="Status"
+            label={tr('Status')}
             value={status}
             onChange={(v) => {
               setStatus(v)
@@ -251,21 +252,20 @@ function SchoolFees({ termId }: { termId: string }) {
             ]}
           />
           <Txt variant="small" tone="muted">
-            {d.summary.paidCount} paid · {d.summary.partialCount} part paid · {d.summary.owingCount} owing · {d.summary.noBillCount} no bill
-            {d.summary.overdueCount ? ` · ${d.summary.overdueCount} overdue` : ''}
+            {tr('{{paidCount}} paid · {{partialCount}} part paid · {{owingCount}} owing · {{noBillCount}} no bill{{value}}', { paidCount: d.summary.paidCount, partialCount: d.summary.partialCount, owingCount: d.summary.owingCount, noBillCount: d.summary.noBillCount, value: d.summary.overdueCount ? tr('· {{overdueCount}} overdue', { overdueCount: d.summary.overdueCount }) : '' })}
           </Txt>
         </>
       ) : null}
 
       {q.isLoading ? (
-        <Txt tone="muted">Loading…</Txt>
+        <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>
           <Notice tone="danger" text={errorText(q.error, "Couldn't load student fees")} />
-          <Button title="Try again" variant="outline" onPress={() => void q.refetch()} />
+          <Button title={tr('Try again')} variant="outline" onPress={() => void q.refetch()} />
         </>
       ) : !d?.students.length ? (
-        <Empty icon={<Ionicons name="cash-outline" size={36} color={c.muted} />} title="No students match" text="Change the filters, or set up the term's fees on the web." />
+        <Empty icon={<Ionicons name="cash-outline" size={36} color={c.muted} />} title={tr('No students match')} text={tr('Change the filters, or set up the term\'s fees on the web.')} />
       ) : (
         <>
           {d.students.map((r) => (
@@ -281,11 +281,11 @@ function SchoolFees({ termId }: { termId: string }) {
           ))}
           {d.pagination.totalPages > 1 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-              <Button title="Previous" variant="outline" disabled={!d.pagination.hasPrevPage} onPress={() => setPage((p) => p - 1)} style={{ flex: 1 }} />
+              <Button title={tr('Previous')} variant="outline" disabled={!d.pagination.hasPrevPage} onPress={() => setPage((p) => p - 1)} style={{ flex: 1 }} />
               <Txt tone="muted">
                 {d.pagination.page} / {d.pagination.totalPages}
               </Txt>
-              <Button title="Next" variant="outline" disabled={!d.pagination.hasNextPage} onPress={() => setPage((p) => p + 1)} style={{ flex: 1 }} />
+              <Button title={tr('Next')} variant="outline" disabled={!d.pagination.hasNextPage} onPress={() => setPage((p) => p + 1)} style={{ flex: 1 }} />
             </View>
           ) : null}
         </>

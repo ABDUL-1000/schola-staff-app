@@ -7,6 +7,7 @@ import { space } from '@/core/theme'
 import { portal } from '@/portal'
 import { Logo } from '@/features/menu'
 
+import { tr } from '@/core/i18n'
 export default function SignIn() {
   const { signIn } = useAuth()
   const [email, setEmail] = useState('')
@@ -37,18 +38,18 @@ export default function SignIn() {
         <View style={{ alignItems: 'center', gap: space(2), marginTop: space(16), marginBottom: space(6) }}>
           <Logo height={52} />
           <Txt variant="title" style={{ marginTop: space(2) }}>
-            {portal.name} portal
+            {tr('{{name}} portal', { name: portal.name })}
           </Txt>
-          <Txt tone="muted">Sign in with your school email</Txt>
+          <Txt tone="muted">{tr('Sign in with your school email')}</Txt>
         </View>
         <Card style={{ gap: space(4) }}>
-          <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" placeholder="you@school.com" />
-          <PasswordField label="Password" value={password} onChangeText={setPassword} autoComplete="password" textContentType="password" placeholder="••••••••" onSubmitEditing={() => void submit()} />
+          <Field label={tr('Email')} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" placeholder={tr('you@school.com')} />
+          <PasswordField label={tr('Password')} value={password} onChangeText={setPassword} autoComplete="password" textContentType="password" placeholder="••••••••" onSubmitEditing={() => void submit()} />
           {error ? <Notice tone="danger" text={error} /> : null}
-          <Button title="Sign in" onPress={() => void submit()} loading={busy} />
+          <Button title={tr('Sign in')} onPress={() => void submit()} loading={busy} />
         </Card>
         <Txt variant="small" tone="muted" style={{ textAlign: 'center', marginTop: space(4) }}>
-          Forgot your password? Reset it from the staff portal on the web.
+          {tr('Forgot your password? Reset it from the staff portal on the web.')}
         </Txt>
       </Screen>
     </KeyboardAvoidingView>

@@ -51,7 +51,9 @@ export interface Bucket {
 }
 export interface ClassAnalysis {
   class: { id: string; name: string; formMaster: string | null }
-  term: { id: string; name: string; session: string | null } | null
+  term: { id: string; name: string; session: string | null; endDate?: string } | null
+  /** The current term is over and the next one isn't set up yet. */
+  termEnded?: boolean
   from: string
   to: string
   group: Group

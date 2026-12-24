@@ -54,6 +54,9 @@ export default function AttendanceAnalysisScreen() {
           color={c.text}
         />
       </View>
+      {a.termEnded && a.term ? (
+        <Notice tone="warning" text={tr('{{term}} has ended, and the next term isn’t set up in Schola yet. Registers can’t be taken until the school adds the new session and its terms.', { term: a.term.name })} />
+      ) : null}
       {a.total?.registersMissing ? <Notice tone="warning" text={tr('{{n}} register(s) not taken on school days. They aren’t counted against students.', { n: a.total.registersMissing })} /> : null}
       {holidays.length ? (
         <Txt variant="small" tone="muted">

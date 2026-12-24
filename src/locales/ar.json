@@ -1002,5 +1002,7 @@
   "Absent {{n}}": "غائب {{n}}",
   "Excused {{n}}": "بعذر {{n}}",
   "Print the register (web)": "طباعة السجل (الويب)",
-  "Yesterday": "أمس"
+  "Yesterday": "أمس",
+  "{{term}} has ended, and the next term isn’t set up in Schola yet. Registers can’t be taken until the school adds the new session and its terms.": "انتهى {{term}}، ولم يُعدّ الفصل التالي في سكولا بعد. لا يمكن أخذ السجلات حتى تضيف المدرسة الجلسة الجديدة وفصولها.",
+  "Outside term": "خارج الفصل الدراسي"
 }

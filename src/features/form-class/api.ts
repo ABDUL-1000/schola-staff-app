@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { get, post } from '@/core/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, get, post } from '@/core/api'
 
 export interface FormClassInfo {
   id: string
@@ -14,6 +14,7 @@ export interface ClassStudent {
   regNumber?: string | null
   gender?: string | null
   status?: string | null
+  profileImage?: string | null
   guardians?: { firstName?: string; lastName?: string; phone?: string }[]
 }
 
@@ -110,4 +111,14 @@ export async function importStudents(classId: string, students: RowData[]): Prom
     if (data?.errors?.length) return { importedCount: data.importedCount ?? 0, failedCount: data.failedCount ?? data.errors.length, errors: data.errors }
     throw e
   }
+}
+
+/** Set (or remove, with null) a student's passport photo; upload it first with uploadPhoto. */
+export function useSetStudentPhoto(classId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ studentId, profileImage }: { studentId: string; profileImage: string | null }) =>
+      (await api.patch(`/staff/form-class/${classId}/students/${studentId}/photo`, { profileImage })).data.data as ClassStudent,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['form-class', classId, 'students'] }),
+  })
 }

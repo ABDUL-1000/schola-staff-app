@@ -93,7 +93,7 @@ export interface Gradebook {
   mode: 'MANUAL_ONLY' | 'CBT_ONLY' | 'HYBRID'
   lock?: Lock
   lastSavedAt: string | null
-  config: { columns?: LayoutColumn[]; examCbtMaxScore?: number; examEssayMaxScore?: number; scaleType?: string }
+  config: { columns?: LayoutColumn[]; examCbtMaxScore?: number; examEssayMaxScore?: number; scaleType?: string; bands?: Array<GradeBand> }
   students: ({ studentId: string; fullname: string; regNumber: string | null } & Partial<ScoreRow>)[]
 }
 
@@ -110,10 +110,19 @@ export const sheetPath = (termId: string, classId: string, subjectId: string) =>
 
 /** Remarks that come from the grade; anything else is the teacher's own words. */
 const GRADE_REMARKS = ['excellent', 'very good', 'good', 'credit', 'pass', 'fair', 'poor', 'fail', 'distinction']
-export const isGradeRemark = (r: string) => !r.trim() || GRADE_REMARKS.includes(r.trim().toLowerCase())
+export const isGradeRemark = (r: string, bands?: Array<{ remark: string }>) =>
+  !r.trim() || GRADE_REMARKS.includes(r.trim().toLowerCase()) || !!bands?.some((b) => b.remark.trim().toLowerCase() === r.trim().toLowerCase())
 
-/** Grade and remark on the school's scale (WAEC 9-point or letters). */
-export function gradeFor(total: number, scale: string | undefined): { grade: string; remark: string } {
+/** One of the school's own grades (custom scale): scores from `min` up. */
+export type GradeBand = { grade: string; min: number; remark: string }
+
+/** Grade and remark on the school's scale: its own grades when sent, else WAEC 9-point or letters. */
+export function gradeFor(total: number, scale: string | undefined, bands?: Array<GradeBand>): { grade: string; remark: string } {
+  if (bands?.length) {
+    const sorted = [...bands].sort((a, b) => b.min - a.min)
+    const b = sorted.find((x) => total >= x.min) ?? sorted[sorted.length - 1]
+    return { grade: b.grade, remark: b.remark || b.grade }
+  }
   if (scale === 'LETTER') {
     if (total >= 80) return { grade: 'A', remark: 'Excellent' }
     if (total >= 70) return { grade: 'B', remark: 'Very Good' }
@@ -165,9 +174,9 @@ export function sheetRules(gb: Gradebook | null | undefined) {
     const caTotal = caColumns.reduce((a, c) => a + (Number(item[CA_FIELD[c.slot]]) || 0), 0)
     const examTotal = (Number(item.examCbtScore) || 0) + (Number(item.examEssayScore) || 0)
     const total = Math.min(100, Math.round((caTotal + examTotal) * 100) / 100)
-    const { grade, remark: gradeRemark } = gradeFor(total, gb?.config?.scaleType)
+    const { grade, remark: gradeRemark } = gradeFor(total, gb?.config?.scaleType, gb?.config?.bands)
     // The remark follows the grade unless the teacher typed their own.
-    const remark = isGradeRemark(item.teacherRemark) ? (total > 0 ? gradeRemark : '') : item.teacherRemark
+    const remark = isGradeRemark(item.teacherRemark, gb?.config?.bands) ? (total > 0 ? gradeRemark : '') : item.teacherRemark
     return { caTotal, examTotal, total, grade, remark }
   }
 

@@ -55,13 +55,13 @@ export function useSaveProfile() {
 }
 
 /** Upload a photo from the phone; returns its URL. */
-export async function uploadPhoto(asset: { uri: string; fileName?: string | null; mimeType?: string }) {
+export async function uploadPhoto(asset: { uri: string; fileName?: string | null; mimeType?: string }, folder = 'staff') {
   const form = new FormData()
   const type = asset.mimeType || 'image/jpeg'
   const name = asset.fileName || `photo.${type.split('/')[1] || 'jpg'}`
   // React Native's FormData takes { uri, name, type } for a file.
   form.append('file', { uri: asset.uri, name, type } as unknown as Blob)
-  form.append('folder', 'staff')
+  form.append('folder', folder)
   const r = await api.post('/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 })
   return (r.data.data as { url: string }).url
 }

@@ -72,8 +72,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Schola Staff lets you choose a photo for your profile picture.",
-          "cameraPermission": "Schola Staff takes a quick selfie when you clock in, if your school asks for one.",
+          "photosPermission": "Schola Staff lets you choose a photo for your profile picture or a student's passport.",
+          "cameraPermission": "Schola Staff uses the camera for your clock-in selfie (if your school asks for one) and for students' passport photos.",
           "microphonePermission": false
         }
       ],

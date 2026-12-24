@@ -6,6 +6,7 @@ import { errorText } from '@/core/api'
 import { Badge, Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useClassStudents, useFormClass } from '@/features/form-class/api'
+import { StudentPhoto } from '@/features/form-class/student-photo'
 
 import { tr } from '@/core/i18n'
 /** A form teacher's class: the students in it, and buttons to add one or many. */
@@ -75,19 +76,22 @@ export default function FormClassScreen() {
         list.map((s) => {
           const g = s.guardians?.[0]
           return (
-            <Card key={s.id} style={{ gap: space(1) }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-                <Txt weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{s.fullname}</Txt>
-                {s.status && s.status !== 'ACTIVE' ? <Badge label={s.status.toLowerCase()} tone="muted" /> : null}
-              </View>
-              <Txt variant="small" tone="muted">
-                {[s.regNumber, s.gender].filter(Boolean).join(' · ') || 'No reg. number yet'}
-              </Txt>
-              {g ? (
-                <Txt variant="small" tone="muted" numberOfLines={1}>
-                  {tr('Parent: {{join}}{{value}}', { join: [g.firstName, g.lastName].filter(Boolean).join(' '), value: g.phone ? ` · ${g.phone}` : '' })}
+            <Card key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+              <StudentPhoto classId={classId} student={s} canEdit={canEdit} />
+              <View style={{ flex: 1, gap: space(1) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+                  <Txt weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{s.fullname}</Txt>
+                  {s.status && s.status !== 'ACTIVE' ? <Badge label={s.status.toLowerCase()} tone="muted" /> : null}
+                </View>
+                <Txt variant="small" tone="muted">
+                  {[s.regNumber, s.gender].filter(Boolean).join(' · ') || tr('No reg. number yet')}
                 </Txt>
-              ) : null}
+                {g ? (
+                  <Txt variant="small" tone="muted" numberOfLines={1}>
+                    {tr('Parent: {{join}}{{value}}', { join: [g.firstName, g.lastName].filter(Boolean).join(' '), value: g.phone ? ` · ${g.phone}` : '' })}
+                  </Txt>
+                ) : null}
+              </View>
             </Card>
           )
         })

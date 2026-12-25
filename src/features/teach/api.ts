@@ -10,7 +10,9 @@ export type ExamKind = 'QUIZ' | 'TEST' | 'FINAL'
 /** What teachers call each kind. FINAL is the end-of-term exam. */
 export const KIND_LABEL: Record<ExamKind, string> = { QUIZ: 'Quiz', TEST: 'Test', FINAL: 'Exam' }
 export const kindOf = (t: string | null | undefined): ExamKind => (t === 'TEST' || t === 'FINAL' ? t : 'QUIZ')
-export const CA_LABEL: Record<string, string> = { CA1: '1st CA', CA2: '2nd CA', CA3: '3rd CA' }
+export const CA_LABEL: Record<string, string> = { CA1: '1st CA', CA2: '2nd CA', CA3: '3rd CA', CA4: '4th CA' }
+/** Score column → CBT test slot (the 4th CA column is "assignment"). */
+export const SLOT_CODE: Record<string, string> = { ca1: 'CA1', ca2: 'CA2', ca3: 'CA3', assignment: 'CA4' }
 
 export interface QuizSummary {
   id: string
@@ -118,7 +120,11 @@ export const createQuiz = (b: { classId: string; subjectId: string; title: strin
 export const useAssessmentLayout = (classId?: string, subjectId?: string) =>
   useQuery({
     queryKey: ['assessment-layout', classId, subjectId],
-    queryFn: () => get<{ columns: { slot: string; name: string; maxScore: number }[] }>('/staff/grading/assessment-layout', { classId, subjectId }),
+    queryFn: () =>
+      get<{ columns: { slot: string; name: string; maxScore: number; mode?: 'MANUAL' | 'CBT' | 'HYBRID'; cbtMax?: number; essayMax?: number; explicit?: boolean }[] }>(
+        '/staff/grading/assessment-layout',
+        { classId, subjectId },
+      ),
     enabled: !!classId && !!subjectId,
     staleTime: 10 * 60_000,
   })

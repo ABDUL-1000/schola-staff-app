@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { get } from '@/core/api'
 import { shortDate } from '@/core/date-field'
 import { esc, safeUrl } from '@/core/pdf'
+import { qrSvg } from './qr'
 
 /** The staff member's own ID card (GET /staff/id-card), same data and rules as the web portal. */
 
@@ -21,6 +22,7 @@ export type IdCardField =
   | 'signature'
   | 'validUntil'
   | 'address'
+  | 'qr'
 
 export interface IdTemplate {
   orientation: 'portrait' | 'landscape'
@@ -33,8 +35,12 @@ export interface IdTemplate {
   signatureUrl: string | null
   validUntil: string | null
   fields: Record<IdCardField, boolean>
+  /** Staff cards' own look (null = same as students). */
+  staffLook?: { orientation?: 'portrait' | 'landscape'; primaryColor?: string; accentColor?: string } | null
 }
 export interface IdCardData {
+  /** verifyBase + person.verifyCode = the link in the card's QR code. */
+  verifyBase?: string
   school: { schoolName: string; logo: string | null; address: string | null; city: string | null; state: string | null; phone: string | null; email: string | null; initials: string }
   session: { name: string; endDate: string | null } | null
   template: Partial<IdTemplate> | null
@@ -50,6 +56,7 @@ export interface IdCardData {
     emergencyName: string | null
     emergencyPhone: string | null
     locked: boolean
+    verifyCode?: string
   }
   message: string | null
 }
@@ -64,12 +71,19 @@ const DEFAULT: IdTemplate = {
   returnNote: '',
   signatureUrl: null,
   validUntil: null,
-  fields: { logo: true, photo: true, idNumber: true, className: true, gender: true, bloodGroup: true, dateOfBirth: false, session: true, department: true, phone: true, emergency: true, barcode: true, signature: true, validUntil: true, address: true },
+  fields: { logo: true, photo: true, idNumber: true, className: true, gender: true, bloodGroup: true, dateOfBirth: false, session: true, department: true, phone: true, emergency: true, barcode: true, signature: true, validUntil: true, address: true, qr: true },
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
 export function normalize(raw: Partial<IdTemplate> | null): IdTemplate {
   const t = { ...DEFAULT, ...(raw ?? {}), fields: { ...DEFAULT.fields, ...(raw?.fields ?? {}) } }
+  // This is a staff card: the school may have given staff their own shape and colours.
+  const look = raw?.staffLook
+  if (look) {
+    if (look.orientation === 'portrait' || look.orientation === 'landscape') t.orientation = look.orientation
+    if (look.primaryColor) t.primaryColor = look.primaryColor
+    if (look.accentColor) t.accentColor = look.accentColor
+  }
   // Colours go into styles and the PDF: only plain hex.
   if (!HEX.test(t.primaryColor)) t.primaryColor = DEFAULT.primaryColor
   if (!HEX.test(t.accentColor)) t.accentColor = DEFAULT.accentColor
@@ -105,6 +119,9 @@ export function frontLines(d: IdCardData, t: IdTemplate): [string, string][] {
   ]
   return out.filter((x): x is [string, string] => !!x[1])
 }
+
+/** The link the card's QR code opens (null when the server didn't send one or the school hid it). */
+export const verifyUrl = (d: IdCardData, t: IdTemplate) => (t.fields.qr && d.verifyBase && d.person.verifyCode ? d.verifyBase + d.person.verifyCode : null)
 
 export const returnNote = (d: IdCardData, t: IdTemplate) => t.returnNote.trim() || `This card is the property of ${d.school.schoolName}. If found, please return it to the school.`
 export const schoolPlace = (d: IdCardData) => [d.school.address, d.school.city, d.school.state].filter(Boolean).join(', ')
@@ -164,14 +181,17 @@ export function idCardHtml(d: IdCardData, t: IdTemplate) {
   .back{padding:3mm;font-size:6pt;gap:1.5mm;justify-content:space-between} .back h4{margin:0;font-size:6.5pt;color:${p}} .muted{color:#4b5563}
   .sig{text-align:center} .sig img{max-height:8mm;max-width:28mm} .sig div{border-top:.2mm solid #9ca3af;font-size:5.5pt;padding-top:.5mm}
   .band{height:2mm;background:${p}}
+  .ribbon{position:absolute;top:3mm;right:-7mm;width:28mm;transform:rotate(45deg);background:${t.accentColor};color:${textOn(t.accentColor)};text-align:center;font-size:5.5pt;font-weight:800;letter-spacing:.6mm;padding:.4mm 0}
+  .qr{text-align:center;font-size:4.5pt;font-weight:700;color:#374151}
   </style></head><body>
   <div class="card"><div class="top">${logo ? `<img src="${logo}"/>` : ''}<div><div class="school">${esc(d.school.schoolName)}</div><div class="title">${esc(t.staffTitle)}</div></div></div>
   <div class="body">${t.fields.photo ? (photo ? `<img class="photo" src="${photo}"/>` : `<div class="photo">${esc(initialsOf(d.person.fullname))}</div>`) : ''}
-  <div class="info"><div class="name">${esc(d.person.fullname)}</div>${t.fields.className && d.person.role ? `<div class="role">${esc(d.person.role)}</div>` : ''}${lines}</div></div><div class="band"></div></div>
+  <div class="info"><div class="name">${esc(d.person.fullname)}</div>${t.fields.className && d.person.role ? `<div class="role">${esc(d.person.role)}</div>` : ''}${lines}</div></div><div class="band"></div><div class="ribbon">STAFF</div></div>
   <div class="card back">${t.fields.emergency && d.person.emergencyName ? `<div><h4>In an emergency</h4><div>${esc(d.person.emergencyName)}</div><div class="muted">${esc(d.person.emergencyPhone ?? '')}</div></div>` : ''}
   <div class="muted">${esc(returnNote(d, t))}</div>
   ${t.fields.address ? `<div class="muted">${esc(schoolPlace(d))}${d.school.phone ? `<br/>${esc(d.school.phone)}` : ''}${d.school.email ? `<br/>${esc(d.school.email)}` : ''}</div>` : ''}
   ${t.fields.barcode ? `<div><svg viewBox="0 0 ${x} 30" preserveAspectRatio="none" style="width:100%;height:8mm" shape-rendering="crispEdges">${bars}</svg><div style="text-align:center;font-size:5.5pt;letter-spacing:.3mm">${esc(d.person.idNumber)}</div></div>` : ''}
+  ${verifyUrl(d, t) ? `<div class="qr">${qrSvg(verifyUrl(d, t)!, '15mm')}<div>SCAN TO VERIFY</div></div>` : ''}
   ${t.fields.signature ? `<div class="sig">${sig ? `<img src="${sig}"/>` : '<div style="height:6mm;border:0"></div>'}<div>${esc(t.signatoryTitle)}</div></div>` : ''}</div>
   </body></html>`
 }

@@ -7,7 +7,7 @@ import { SelectField } from '@/core/picker'
 import { Button, Card, Empty, Field, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { useTeaching } from '@/features/grading/api'
-import { CA_LABEL, KIND_LABEL, createQuiz, makePasscode, useAssessmentLayout, useMyQuizzes, useQuizAction, type ExamKind } from '@/features/teach/api'
+import { CA_LABEL, SLOT_CODE, KIND_LABEL, createQuiz, makePasscode, useAssessmentLayout, useMyQuizzes, useQuizAction, type ExamKind } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
 
 import { tr } from '@/core/i18n'
@@ -42,13 +42,23 @@ export default function NewQuizScreen() {
   const mine = useMyQuizzes().data?.exams ?? []
 
   // The school's own CA columns (name and marks); fall back to CA1–CA3.
-  const caColumns = (layout.data?.columns ?? []).filter((col) => /^ca[1-3]$/i.test(col.slot))
-  const slots = caColumns.length ? caColumns.map((col) => col.slot.toUpperCase()) : SLOTS
+  const caColumns = (layout.data?.columns ?? []).filter((col) => SLOT_CODE[col.slot])
+  const slots = caColumns.length ? caColumns.map((col) => SLOT_CODE[col.slot]) : SLOTS
   const chosen = slots.includes(slot) ? slot : slots[0]
+  const colFor = (s: string) => caColumns.find((x) => SLOT_CODE[x.slot] === s)
   const slotLabel = (s: string) => {
-    const col = caColumns.find((x) => x.slot.toUpperCase() === s)
+    const col = colFor(s)
     return col ? `${col.name} (${tr('{{n}} marks', { n: col.maxScore })})` : tr(CA_LABEL[s] ?? s)
   }
+  // How this test's score will count, from the school's setup for the CA.
+  const chosenCol = colFor(chosen)
+  const countsAs = !chosenCol
+    ? ''
+    : chosenCol.mode === 'MANUAL' && chosenCol.explicit
+      ? tr('Your school scores {{name}} by hand, so this test\'s score won\'t go into the score sheet.', { name: chosenCol.name })
+      : chosenCol.mode === 'HYBRID'
+        ? tr('This test fills the CBT part of {{name}} ({{cbt}} of {{max}} marks). You type the written part ({{essay}}) on the score sheet.', { name: chosenCol.name, cbt: chosenCol.cbtMax ?? 0, max: chosenCol.maxScore, essay: chosenCol.essayMax ?? 0 })
+        : tr('This test\'s score fills {{name}} ({{max}} marks) as soon as it is marked.', { name: chosenCol.name, max: chosenCol.maxScore })
   const slotTaken = !!picked && kind === 'TEST' && mine.some((x) => x.type === 'TEST' && x.caSlot === chosen && x.status !== 'ARCHIVED' && x.subject.name === picked.subjectName && x.class.name === picked.className)
   const defaultTitle = picked ? `${picked.subjectName} ${kind === 'TEST' ? tr(CA_LABEL[chosen] ?? chosen) + ' ' + tr('test') : kind === 'FINAL' ? tr('exam') : tr('quiz')}` : ''
 
@@ -105,6 +115,7 @@ export default function NewQuizScreen() {
             </Txt>
             <Chips options={slots} value={chosen} onChange={setSlot} label={slotLabel} wrap />
             {slotTaken ? <Notice tone="warning" text={tr('You already have a test for this CA in this class. Only one test is allowed per CA.')} /> : null}
+            {countsAs ? <Txt variant="small" tone="muted">{countsAs}</Txt> : null}
           </>
         ) : null}
         <Field label={tr('Title')} value={title} onChangeText={setTitle} placeholder={defaultTitle || tr('e.g. Fractions quiz')} maxLength={255} />

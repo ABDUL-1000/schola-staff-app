@@ -13,12 +13,12 @@ import { useAuth } from '@/core/auth'
 import { shortDate } from '@/core/date-field'
 import { Badge, Button, Card, Loading, Notice, Txt, useColors, useBottomSpace } from '@/core/ui'
 import { fonts, radius, space } from '@/core/theme'
-import { CA_FIELD, EMPTY, savedScores, sheetPath, sheetRules } from '@/features/grading/api'
+import { EMPTY, savedScores, sheetPath, sheetRules } from '@/features/grading/api'
 import type { Gradebook, ScoreRow, Scores } from '@/features/grading/api'
 import { useScoreDraft } from '@/features/grading/score-draft'
 
 import { tr } from '@/core/i18n'
-const MODE_LABEL = { MANUAL_ONLY: 'Typed scores', CBT_ONLY: '100% CBT', HYBRID: 'CBT + essay' } as const
+const MODE_LABEL = { MANUAL_ONLY: 'Typed scores', CBT_ONLY: '100% CBT', HYBRID: 'CBT + written' } as const
 type InputRef = ComponentRef<typeof TextInput>
 const NUM_KEYBOARD = Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'
 
@@ -52,10 +52,10 @@ export default function ScoreSheetScreen() {
     const next: Scores = { ...saved }
     for (const u of waiting.body as ({ studentId: string } & ScoreRow)[]) {
       const { studentId, ...row } = u
-      next[studentId] = { ...EMPTY, ...row }
+      next[studentId] = rules.merge(saved[studentId], row)
     }
     return next
-  }, [waiting, saved])
+  }, [waiting, saved, rules])
 
   // What's on screen: the teacher's edits on top of the saved scores.
   const [edits, setEdits] = useState<Scores | null>(null)
@@ -95,7 +95,10 @@ export default function ScoreSheetScreen() {
   const restore = () => {
     if (!draft.offer || !saved) return
     const next: Scores = { ...saved }
-    for (const id of Object.keys(saved)) if (draft.offer.scores[id]) next[id] = { ...EMPTY, ...draft.offer.scores[id] }
+    for (const id of Object.keys(saved)) {
+      const d = draft.offer.scores[id]
+      if (d) next[id] = rules.merge(saved[id], d)
+    }
     setEdits(next)
     draft.recordEdit(next)
   }
@@ -105,9 +108,8 @@ export default function ScoreSheetScreen() {
     for (const s of gb.students) {
       const row = scores[s.studentId]
       if (!row) continue
-      const bad = rules.caColumns.find((col) => row[CA_FIELD[col.slot]] > col.maxScore)
-      if (bad) return Alert.alert(tr('Check the scores'), tr('{{fullname}}: {{name}} can\'t be more than {{maxScore}}.', { fullname: s.fullname, name: bad.name, maxScore: bad.maxScore }))
-      if (row.examCbtScore + row.examEssayScore > rules.examMax) return Alert.alert(tr('Check the scores'), tr('{{fullname}}: {{examName}} can\'t be more than {{examMax}}.', { fullname: s.fullname, examName: rules.examName, examMax: rules.examMax }))
+      const problem = rules.problemIn({ ...EMPTY, ...row })
+      if (problem) return Alert.alert(tr('Check the scores'), `${s.fullname}: ${problem}`)
     }
     if (!allowIncomplete) {
       const incomplete = gb.students.map((s) => ({ name: s.fullname, missing: rules.missingFor(scores[s.studentId]) })).filter((s) => s.missing.length)
@@ -125,7 +127,7 @@ export default function ScoreSheetScreen() {
       }
     }
     const updates = Object.entries(scores).map(([studentId, row]) => {
-      const r = { ...EMPTY, ...row }
+      const r = rules.toUpdate({ ...EMPTY, ...row })
       return { studentId, ...r, teacherRemark: rules.compute(r).remark }
     })
     setSaving(true)
@@ -218,7 +220,17 @@ export default function ScoreSheetScreen() {
           </Card>
         ) : null}
 
-        {rules.mode !== 'MANUAL_ONLY' && !locked ? (
+        {rules.usesCbt && gb.config.cbtLinks && Object.keys(gb.config.cbtLinks).length ? (
+          <Txt variant="small" tone="muted">
+            {tr('From CBT: {{list}}', {
+              list: Object.entries(gb.config.cbtLinks)
+                .map(([slot, t]) => `${rules.columns.find((col) => col.slot === slot)?.name ?? slot} ← ${t}`)
+                .join(' · '),
+            })}
+          </Txt>
+        ) : null}
+
+        {rules.usesCbt && !locked ? (
           <Button title={tr('Bring in CBT scores')} variant="outline" loading={syncing} icon={<Ionicons name="sync" size={18} color={c.text} />} onPress={() => void syncCbt()} />
         ) : null}
 
@@ -250,13 +262,21 @@ export default function ScoreSheetScreen() {
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: space(2) }}>
-                  {rules.inputs.map((inp) => {
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+                  {rules.groups.map((g) => (
+                    <View key={g.slot} style={{ flexGrow: g.boxes.length, flexBasis: 76 * g.boxes.length, gap: 2 }}>
+                      {g.boxes.length > 1 ? (
+                        <Txt variant="small" weight="semibold" numberOfLines={1} style={{ textAlign: 'center' }}>
+                          {g.name} · {rules.slotTotal(row, g.slot)}/{g.maxScore}
+                        </Txt>
+                      ) : null}
+                      <View style={{ flexDirection: 'row', gap: space(1.5) }}>
+                  {g.boxes.map((inp) => {
                     const key = `${s.studentId}:${inp.field}`
                     return (
                       <View key={inp.field} style={{ flex: 1, gap: 2 }}>
                         <Txt variant="small" tone="muted" numberOfLines={1} style={{ textAlign: 'center' }}>
-                          {inp.label} /{inp.max}
+                          {tr(inp.label)} /{inp.max}
                         </Txt>
                         <ScoreInput
                           ref={(r) => {
@@ -270,6 +290,9 @@ export default function ScoreSheetScreen() {
                       </View>
                     )
                   })}
+                      </View>
+                    </View>
+                  ))}
                 </View>
                 {rowError[s.studentId] ? (
                   <Txt variant="small" tone="danger">

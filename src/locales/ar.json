@@ -1040,5 +1040,12 @@
   "To take a passport photo, allow Schola Staff to use the camera in Settings.": "لالتقاط صورة شخصية، اسمح لتطبيق Schola Staff باستخدام الكاميرا من الإعدادات.",
   "Passport for {{name}}": "الصورة الشخصية لـ {{name}}",
   "Take photo": "التقاط صورة",
-  "Choose from photos": "اختيار من الصور"
+  "Choose from photos": "اختيار من الصور",
+  "From CBT: {{list}}": "من الاختبار الإلكتروني: {{list}}",
+  "Your school scores {{name}} by hand, so this test's score won't go into the score sheet.": "تحتسب مدرستك {{name}} يدويًا، لذلك لن تدخل درجة هذا الاختبار في كشف الدرجات.",
+  "This test fills the CBT part of {{name}} ({{cbt}} of {{max}} marks). You type the written part ({{essay}}) on the score sheet.": "يملأ هذا الاختبار الجزء الإلكتروني من {{name}} ({{cbt}} من {{max}} درجة). تُدخل الجزء الكتابي ({{essay}}) في كشف الدرجات.",
+  "This test's score fills {{name}} ({{max}} marks) as soon as it is marked.": "تملأ درجة هذا الاختبار {{name}} ({{max}} درجة) فور تصحيحه.",
+  "Written": "كتابي",
+  "CBT + written": "اختبار إلكتروني + كتابي",
+  "SCAN TO VERIFY": "امسح للتحقق"
 }

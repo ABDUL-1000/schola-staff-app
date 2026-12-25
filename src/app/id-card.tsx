@@ -5,7 +5,9 @@ import { errorText } from '@/core/api'
 import { printHtml, sharePdf } from '@/core/pdf'
 import { Button, Card, Empty, Loading, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
-import { code128, frontLines, idCardHtml, initialsOf, normalize, returnNote, schoolPlace, textOn, useIdCard } from '@/features/id-card/card'
+import Svg, { Path, Rect } from 'react-native-svg'
+import { code128, frontLines, idCardHtml, initialsOf, normalize, returnNote, schoolPlace, textOn, useIdCard, verifyUrl } from '@/features/id-card/card'
+import { qrPath } from '@/features/id-card/qr'
 import type { IdCardData, IdTemplate } from '@/features/id-card/card'
 
 import { tr } from '@/core/i18n'
@@ -133,6 +135,12 @@ function Front({ d, t }: { d: IdCardData; t: IdTemplate }) {
         </View>
       </View>
       <View style={{ height: 6, backgroundColor: p }} />
+      {/* Staff cards are told apart from student cards at a glance. */}
+      <View style={{ position: 'absolute', top: 12, right: -30, width: 110, transform: [{ rotate: '45deg' }], backgroundColor: t.accentColor, paddingVertical: 2 }}>
+        <Txt weight="bold" style={{ color: textOn(t.accentColor), fontSize: 9, letterSpacing: 3, textAlign: 'center' }}>
+          STAFF
+        </Txt>
+      </View>
     </View>
   )
 }
@@ -155,6 +163,8 @@ function Back({ d, t }: { d: IdCardData; t: IdTemplate }) {
       <Txt style={small}>{returnNote(d, t)}</Txt>
       {t.fields.address ? <Txt style={small}>{[schoolPlace(d), d.school.phone, d.school.email].filter(Boolean).join('\n')}</Txt> : null}
       {t.fields.barcode ? <Barcode value={d.person.idNumber} width={w - 24} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 16 }}>
+      {verifyUrl(d, t) ? <Qr value={verifyUrl(d, t)!} size={Math.round(w * 0.3)} /> : null}
       {t.fields.signature ? (
         <View style={{ alignItems: 'center' }}>
           {t.signatureUrl ? <Image source={{ uri: t.signatureUrl }} style={{ width: 90, height: 28 }} resizeMode="contain" /> : <View style={{ height: 20 }} />}
@@ -163,6 +173,22 @@ function Back({ d, t }: { d: IdCardData; t: IdTemplate }) {
           </View>
         </View>
       ) : null}
+      </View>
+    </View>
+  )
+}
+
+/** Scan to open the school's page confirming whose card this is. */
+function Qr({ value, size }: { value: string; size: number }) {
+  const p = qrPath(value)
+  if (!p) return null
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Svg width={size} height={size} viewBox={`0 0 ${p.n} ${p.n}`}>
+        <Rect width={p.n} height={p.n} fill="#fff" />
+        <Path d={p.d} fill="#111827" />
+      </Svg>
+      <Txt style={{ color: '#374151', fontSize: 7, fontWeight: '700' }}>{tr('SCAN TO VERIFY')}</Txt>
     </View>
   )
 }

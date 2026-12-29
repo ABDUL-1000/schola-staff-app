@@ -26,6 +26,8 @@ export interface QuizSummary {
   publishResults: boolean
   passcode: string | null
   allocatedTime: number | null
+  /** Students get an on-screen scientific calculator while they write. */
+  allowCalculator?: boolean
   totalScore: string | number
   createdAt: string
   class: { name: string }
@@ -113,7 +115,7 @@ export function useQuizAction<B = void, R = unknown>(fn: (b: B) => Promise<R>) {
   })
 }
 
-export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string; type?: ExamKind; caSlot?: string }) =>
+export const createQuiz = (b: { classId: string; subjectId: string; title: string; passcode: string; allocatedTime?: number; instructions?: string; type?: ExamKind; caSlot?: string; allowCalculator?: boolean }) =>
   post<{ exam: { id: string } }>('/staff/exam/create', { ...b, type: b.type ?? 'QUIZ', caSlot: b.type === 'TEST' ? b.caSlot : undefined })
 
 /** The school's score columns for a subject in a class (CA1, CA2, CA3, exam) with their marks. */

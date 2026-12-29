@@ -1,4 +1,4 @@
-import { Alert, Pressable, View } from 'react-native'
+import { Alert, Pressable, Switch, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
@@ -22,6 +22,7 @@ export default function QuizScreen() {
   const results = useQuizAction((on: boolean) => setResults(id, on))
   const close = useQuizAction(() => closeQuiz(id))
   const del = useQuizAction(() => deleteQuiz(id))
+  const calc = useQuizAction((on: boolean) => updateQuiz(id, { allowCalculator: on }))
   const scores = useQuizResults(id, !!q.data && q.data.status !== 'DRAFT')
 
   if (q.isLoading) return <Loading />
@@ -92,7 +93,24 @@ export default function QuizScreen() {
           <Info label={tr('Marks')} value={String(Number(quiz.totalScore))} />
           <Info label={tr('Time')} value={quiz.allocatedTime ? `${quiz.allocatedTime} min` : 'None'} />
           <Info label={tr('Passcode')} value={quiz.passcode ?? '—'} />
+          {!draft ? <Info label={tr('Calculator')} value={quiz.allowCalculator ? tr('Allowed') : tr('Not allowed')} /> : null}
         </View>
+        {draft ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(1) }}>
+            <Ionicons name="calculator-outline" size={22} color={c.primary} />
+            <View style={{ flex: 1 }}>
+              <Txt weight="medium">{tr('Allow a scientific calculator')}</Txt>
+              <Txt variant="small" tone="muted">
+                {tr('Online and at the Exam Centre (offline). You can change this until you publish.')}
+              </Txt>
+            </View>
+            <Switch
+              value={!!quiz.allowCalculator}
+              disabled={calc.isPending}
+              onValueChange={(on) => calc.mutate(on, { onError: (e) => Alert.alert(tr('Couldn\'t save it'), errorText(e)) })}
+            />
+          </View>
+        ) : null}
         {waiting ? <Notice tone="warning" text={tr('Waiting for the exam officer to approve it. Students can sit it once it’s approved.')} /> : null}
         {quiz.reviewStatus === 'REJECTED' && quiz.reviewComment ? <Notice tone="danger" text={tr('Returned by the exam officer: {{reviewComment}}', { reviewComment: quiz.reviewComment })} /> : null}
       </Card>

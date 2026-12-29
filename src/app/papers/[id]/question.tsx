@@ -12,6 +12,9 @@ import { uploadPicture } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
 import { MathInput } from '@/features/math/math-input'
 import { DiagramSheet } from '@/features/diagram/diagram-sheet'
+import { QuestionDiagrams } from '@/features/diagram-blocks/diagram-view'
+import { answerKeyOf, textOfParts } from '@/features/diagram-blocks'
+import type { QuestionPart } from '@/features/diagram-blocks'
 
 import { tr } from '@/core/i18n'
 const MAX_PICTURES = 6
@@ -38,7 +41,10 @@ function QuestionForm({ paper, si, qi, start, sectionTitle }: { paper: QuestionP
   const c = useColors()
   const guessTheory = !start ? /theory|essay|section b/i.test(sectionTitle) : !(start.options?.length)
   const [kind, setKind] = useState<Kind>(guessTheory ? 'THEORY' : 'OBJECTIVE')
-  const [text, setText] = useState(start?.text ?? '')
+  // A question with diagram blocks: the box edits its first text part and the diagrams are kept.
+  const parts = start?.parts?.some((p) => p.kind === 'diagram') ? start.parts : undefined
+  const firstText = parts?.find((p) => p.kind === 'text')
+  const [text, setText] = useState(parts ? (firstText?.kind === 'text' ? firstText.text : '') : (start?.text ?? ''))
   const [options, setOptions] = useState<string[]>(start?.options?.length ? start.options : ['', '', '', ''])
   const [right, setRight] = useState(start?.options?.length && start.answer ? start.options.indexOf(start.answer) : -1)
   const [guide, setGuide] = useState(start && !start.options?.length ? (start.answer ?? '') : '')
@@ -67,8 +73,21 @@ function QuestionForm({ paper, si, qi, start, sectionTitle }: { paper: QuestionP
     }
   }
 
+  /** Puts the edited text back into the question's parts, keeping its diagrams. */
+  const withParts = (q: PaperQuestion): PaperQuestion => {
+    if (!parts || !start) return q
+    let placed = false
+    const next: QuestionPart[] = parts.flatMap((p) => {
+      if (p.kind !== 'text' || placed) return [p]
+      placed = true
+      return text.trim() ? [{ kind: 'text', text: text.trim() }] : []
+    })
+    if (!placed && text.trim()) next.unshift({ kind: 'text', text: text.trim() })
+    return { ...q, text: textOfParts(next), parts: next, answerMode: start.answerMode, answerKey: answerKeyOf(next) }
+  }
+
   const build = (): PaperQuestion | null => {
-    if (!text.trim()) {
+    if (!text.trim() && !parts) {
       Alert.alert(tr('Type the question'))
       return null
     }
@@ -77,7 +96,7 @@ function QuestionForm({ paper, si, qi, start, sectionTitle }: { paper: QuestionP
       Alert.alert(tr('Check the marks'))
       return null
     }
-    if (kind === 'THEORY') return { text: text.trim(), marks: m, answer: guide.trim() || undefined, images: images.length ? images : undefined }
+    if (kind === 'THEORY') return withParts({ text: text.trim(), marks: m, answer: guide.trim() || undefined, images: images.length ? images : undefined })
     const filled = options.map((o) => o.trim())
     if (filled.filter(Boolean).length < 2) {
       Alert.alert(tr('Add at least two options'))
@@ -87,7 +106,7 @@ function QuestionForm({ paper, si, qi, start, sectionTitle }: { paper: QuestionP
       Alert.alert(tr('Tap the correct option'), tr('Tap the circle next to the right answer.'))
       return null
     }
-    return { text: text.trim(), marks: m, options: filled.filter(Boolean), answer: filled[right], images: images.length ? images : undefined }
+    return withParts({ text: text.trim(), marks: m, options: filled.filter(Boolean), answer: filled[right], images: images.length ? images : undefined })
   }
 
   const submit = (another: boolean) => {
@@ -136,6 +155,14 @@ function QuestionForm({ paper, si, qi, start, sectionTitle }: { paper: QuestionP
             { icon: 'image-outline', label: 'Picture', onPress: () => void addPhoto(), busy: photoBusy },
           ]}
         />
+        {parts ? (
+          <>
+            <QuestionDiagrams q={{ parts, answerMode: start?.answerMode }} />
+            <Txt variant="small" tone="muted">
+              {tr('This question has diagram blocks (tracing, picture sums, matching…). They are kept when you save. To change them, open the paper on the staff website.')}
+            </Txt>
+          </>
+        ) : null}
         {images.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {images.map((src, i) => (

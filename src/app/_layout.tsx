@@ -115,6 +115,7 @@ function Navigator() {
               <Stack.Screen name="grading/[classId]/[subjectId]" options={{ ...header, title: t('Score sheet') }} />
               <Stack.Screen name="results/[classId]" options={{ ...header, title: t('Class results') }} />
               <Stack.Screen name="results/[classId]/[studentId]" options={{ ...header, title: t('Report card') }} />
+              <Stack.Screen name="calculator" options={{ ...header, title: t('Calculator') }} />
               <Stack.Screen name="me" options={{ ...header, title: t('My account') }} />
               <Stack.Screen name="settings/profile" options={{ ...header, title: t('Profile') }} />
               <Stack.Screen name="settings/password" options={{ ...header, title: t('Password') }} />

@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, get, post } from '@/core/api'
+import type { DiagramQuestionFields } from '@/features/diagram-blocks'
 
 /** Written question papers a teacher sets and sends to the exam officer: same API as the web portal. */
 
-export interface PaperQuestion {
+/** A paper question. Nursery/primary questions can also carry diagram blocks (made on the staff website). */
+export interface PaperQuestion extends DiagramQuestionFields {
   text: string
   marks?: number
   /** Options for an objective question; none for theory. */

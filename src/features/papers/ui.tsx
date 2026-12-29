@@ -5,6 +5,7 @@ import { Button, Card, Field, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { MathText } from '@/features/math/math-text'
 import type { PaperSection, ReviewComment } from './api'
+import { QuestionDiagrams } from '@/features/diagram-blocks/diagram-view'
 
 import { tr } from '@/core/i18n'
 
@@ -65,6 +66,7 @@ export function PaperView({
                     </Pressable>
                   ) : null}
                 </View>
+                <QuestionDiagrams q={q} showAnswers={showAnswers} />
                 {(q.images ?? []).map((src) => (
                   <Image key={src} source={{ uri: src }} resizeMode="contain" style={{ width: '100%', height: 170, borderRadius: radius.md, backgroundColor: '#fff' }} />
                 ))}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, View } from 'react-native'
+import { Alert, Switch, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
@@ -37,6 +37,7 @@ export default function NewQuizScreen() {
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES[kind])
   const [passcode, setPasscode] = useState(makePasscode)
   const [instructions, setInstructions] = useState('')
+  const [calculator, setCalculator] = useState(false)
   const create = useQuizAction(createQuiz)
   const layout = useAssessmentLayout(kind === 'TEST' ? picked?.classId : undefined, kind === 'TEST' ? picked?.subjectId : undefined)
   const mine = useMyQuizzes().data?.exams ?? []
@@ -80,6 +81,7 @@ export default function NewQuizScreen() {
         instructions: instructions.trim() || undefined,
         type: kind,
         caSlot: kind === 'TEST' ? chosen : undefined,
+        allowCalculator: calculator,
       })
       router.replace({ pathname: '/quizzes/[id]', params: { id: r.exam.id, topic: params.topic ?? '' } })
     } catch (e) {
@@ -134,6 +136,16 @@ export default function NewQuizScreen() {
         <Txt variant="small" tone="muted">
           {tr('Students type this to start. Give it to them in class when you’re ready.')}
         </Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <Ionicons name="calculator-outline" size={22} color={c.primary} />
+          <View style={{ flex: 1 }}>
+            <Txt weight="medium">{tr('Allow a scientific calculator')}</Txt>
+            <Txt variant="small" tone="muted">
+              {tr('Students get a calculator button while they write: online and at the Exam Centre (offline).')}
+            </Txt>
+          </View>
+          <Switch value={calculator} onValueChange={setCalculator} />
+        </View>
         <Field label={tr('Instructions (optional)')} value={instructions} onChangeText={setInstructions} placeholder={tr('e.g. Answer all questions')} multiline style={{ minHeight: 80, textAlignVertical: 'top', paddingTop: space(3) }} />
       </Card>
       <Button title={tr('Create and add questions')} loading={create.isPending} onPress={() => void submit()} />

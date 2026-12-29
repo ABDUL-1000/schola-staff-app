@@ -76,6 +76,7 @@ export default function MoreScreen() {
         <Item icon="airplane-outline" label={t('Leave requests')} hint={t('Ask for time off and see answers')} to="/leave" />
         <Item icon="time-outline" label={t('My attendance')} hint={t('Clock-in history and late fees')} to="/my-attendance" />
         <Item icon="megaphone-outline" label={t('Announcements')} hint={t('Read and post announcements')} to="/announcements" />
+        <Item icon="calculator-outline" label={t('Calculator')} hint={t('Scientific calculator, works offline')} to="/calculator" />
       </Group>
 
       <Group title={t('Pay & documents')}>

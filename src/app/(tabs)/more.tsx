@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, type Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useAuth } from '@/core/auth'
 import { Screen, Txt, useColors } from '@/core/ui'
@@ -76,6 +76,7 @@ export default function MoreScreen() {
         <Item icon="airplane-outline" label={t('Leave requests')} hint={t('Ask for time off and see answers')} to="/leave" />
         <Item icon="time-outline" label={t('My attendance')} hint={t('Clock-in history and late fees')} to="/my-attendance" />
         <Item icon="megaphone-outline" label={t('Announcements')} hint={t('Read and post announcements')} to="/announcements" />
+        <Item icon="calendar-outline" label={t('School calendar')} hint={t('Term dates, holidays and school events')} to={'/calendar' as Href} />
         <Item icon="calculator-outline" label={t('Calculator')} hint={t('Scientific calculator, works offline')} to="/calculator" />
       </Group>
 

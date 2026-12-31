@@ -127,6 +127,7 @@ function Navigator() {
               <Stack.Screen name="leave/new" options={{ ...header, title: t('Request leave') }} />
               <Stack.Screen name="my-attendance" options={{ ...header, title: t('My attendance') }} />
               <Stack.Screen name="announcements" options={{ ...header, title: t('Announcements') }} />
+              <Stack.Screen name="calendar" options={{ ...header, title: t('School calendar') }} />
               <Stack.Screen name="fees" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/[studentId]" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: t('Student fees') }} />

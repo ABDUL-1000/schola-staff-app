@@ -5,19 +5,22 @@ import { errorText } from '@/core/api'
 import { Badge, Button, Card, Empty, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { PAPER_STATE, PAPER_TYPE_LABEL, questionCount, useMyPapers } from '@/features/papers/api'
+import { PeriodField, usePeriod } from '@/features/period'
 
 import { tr } from '@/core/i18n'
 
 /** The teacher's written question papers: drafts, ones waiting for the exam officer, approved and returned. */
 export default function PapersScreen() {
   const c = useColors()
-  const q = useMyPapers()
+  const period = usePeriod()
+  const q = useMyPapers(period.params, period.ready)
   const papers = q.data?.papers ?? []
   return (
     <Screen edges={['bottom']} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <Txt tone="muted">{tr('Set a written test or exam paper. Send it to the exam officer for approval, then print it from the web portal.')}</Txt>
       <Button title={tr('New question paper')} icon={<Ionicons name="add" size={18} color={c.white} />} onPress={() => router.push('/papers/new')} />
-      {q.isLoading ? (
+      <PeriodField period={period} />
+      {q.isLoading || !period.ready ? (
         <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>

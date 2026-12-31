@@ -6,6 +6,7 @@ import { errorText } from '@/core/api'
 import { Badge, Button, Card, Empty, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
 import { CA_LABEL, KIND_LABEL, kindOf, quizState, useMyQuizzes, type ExamKind } from '@/features/teach/api'
+import { PeriodField, usePeriod } from '@/features/period'
 import { Chips } from '@/features/teach/ui'
 
 import { tr } from '@/core/i18n'
@@ -17,7 +18,8 @@ const KIND_ICON = { QUIZ: 'game-controller-outline', TEST: 'clipboard-outline', 
 /** The teacher's CBT: tests and exams that count towards results, and practice quizzes. */
 export default function QuizzesScreen() {
   const c = useColors()
-  const q = useMyQuizzes()
+  const period = usePeriod()
+  const q = useMyQuizzes(period.params, period.ready)
   const [filter, setFilter] = useState<Filter>('ALL')
   const all = q.data?.exams ?? []
   const shown = filter === 'ALL' ? all : all.filter((x) => kindOf(x.type) === filter)
@@ -29,9 +31,10 @@ export default function QuizzesScreen() {
         <Button title={tr('Question papers')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="document-text-outline" size={16} color={c.text} />} onPress={() => router.push('/papers')} />
         <Button title={tr('Past questions')} variant="outline" style={{ flex: 1 }} icon={<Ionicons name="school-outline" size={16} color={c.text} />} onPress={() => router.push('/past-questions')} />
       </View>
+      <PeriodField period={period} />
       <Chips options={FILTERS} value={filter} onChange={setFilter} label={(f) => tr(FILTER_LABEL[f])} />
 
-      {q.isLoading ? (
+      {q.isLoading || !period.ready ? (
         <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : q.isError ? (
         <>

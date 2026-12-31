@@ -38,10 +38,11 @@ export interface CbtDetail extends CbtListItem {
 const PAPER_STATUS: Record<Queue, string> = { PENDING: 'SUBMITTED', APPROVED: 'APPROVED', REJECTED: 'REJECTED' }
 
 export const useReviewMetrics = (enabled = true) => useQuery({ queryKey: ['review', 'metrics'], queryFn: () => get<ReviewMetrics>('/staff/exam-review/metrics'), enabled })
-export const useReviewPapers = (queue: Queue) =>
-  useQuery({ queryKey: ['review', 'papers', queue], queryFn: () => get<{ papers: QuestionPaper[] }>('/staff/exam-review/papers', { status: PAPER_STATUS[queue], limit: 100 }) })
-export const useReviewCbts = (queue: Queue) =>
-  useQuery({ queryKey: ['review', 'cbt', queue], queryFn: () => get<{ exams: CbtListItem[] }>('/staff/exam-review/cbt', { reviewStatus: queue, limit: 100 }) })
+type Period = { termId?: string; sessionId?: string }
+export const useReviewPapers = (queue: Queue, period: Period = {}, enabled = true) =>
+  useQuery({ queryKey: ['review', 'papers', queue, period], queryFn: () => get<{ papers: QuestionPaper[] }>('/staff/exam-review/papers', { status: PAPER_STATUS[queue], limit: 100, ...period }), enabled })
+export const useReviewCbts = (queue: Queue, period: Period = {}, enabled = true) =>
+  useQuery({ queryKey: ['review', 'cbt', queue, period], queryFn: () => get<{ exams: CbtListItem[] }>('/staff/exam-review/cbt', { reviewStatus: queue, limit: 100, ...period }), enabled })
 export const useReviewPaper = (id: string) => useQuery({ queryKey: ['review', 'paper', id], queryFn: () => get<QuestionPaper>(`/staff/exam-review/papers/${id}`), enabled: !!id })
 export const useReviewCbt = (id: string) => useQuery({ queryKey: ['review', 'cbt-detail', id], queryFn: () => get<CbtDetail>(`/staff/exam-review/cbt/${id}`), enabled: !!id })
 

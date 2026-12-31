@@ -9,6 +9,7 @@ import { PAPER_TYPE_LABEL, questionCount } from '@/features/papers/api'
 import { KIND_LABEL, kindOf } from '@/features/teach/api'
 import { Chips } from '@/features/teach/ui'
 import { useReviewCbts, useReviewMetrics, useReviewPapers, type Queue } from '@/features/review/api'
+import { PeriodField, usePeriod } from '@/features/period'
 
 import { tr } from '@/core/i18n'
 type Tab = 'papers' | 'cbt'
@@ -21,8 +22,10 @@ export default function ReviewScreen() {
   const [tab, setTab] = useState<Tab>('papers')
   const [queue, setQueue] = useState<Queue>('PENDING')
   const metrics = useReviewMetrics()
-  const papers = useReviewPapers(queue)
-  const cbts = useReviewCbts(queue)
+  // Whole current session, so papers waiting from earlier terms still show.
+  const period = usePeriod({ wholeSession: true })
+  const papers = useReviewPapers(queue, period.params, period.ready && tab === 'papers')
+  const cbts = useReviewCbts(queue, period.params, period.ready && tab === 'cbt')
   const list = tab === 'papers' ? papers : cbts
   const m = metrics.data
   const counts = m ? (tab === 'papers' ? m.papers : m.cbt) : null
@@ -46,7 +49,8 @@ export default function ReviewScreen() {
       />
       <Chips options={['PENDING', 'APPROVED', 'REJECTED'] as Queue[]} value={queue} onChange={setQueue} label={(q) => `${tr(QUEUE_LABEL[q])}${countOf(q) != null ? ` · ${countOf(q)}` : ''}`} wrap />
 
-      {list.isLoading ? (
+      <PeriodField period={period} />
+      {list.isLoading || !period.ready ? (
         <Txt tone="muted">{tr('Loading…')}</Txt>
       ) : list.isError ? (
         <>

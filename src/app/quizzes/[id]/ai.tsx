@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Alert, Pressable, View } from 'react-native'
+import { Alert, Linking, Pressable, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
 import { Button, Card, Field, Notice, Screen, Txt, useColors } from '@/core/ui'
 import { space } from '@/core/theme'
-import { addQuestions, classLevelOf, generateQuestions, useAiStatus, useQuizAction, useScheme } from '@/features/teach/api'
+import { addQuestions, classLevelOf, generateQuestions, isOutOfAi, startAiTopUp, useAiStatus, useQuizAction, useScheme } from '@/features/teach/api'
 import type { GenQuestion } from '@/features/teach/api'
 import { Chips, QuestionView } from '@/features/teach/ui'
 
@@ -42,10 +42,29 @@ export default function AiQuestionsScreen() {
       setKeep(new Set(qs.map((_, i) => i)))
       void ai.refetch()
     } catch (e) {
-      Alert.alert(tr('Couldn\'t generate questions'), errorText(e))
+      if (isOutOfAi(e)) offerTopUp(errorText(e))
+      else Alert.alert(tr('Couldn\'t generate questions'), errorText(e))
     } finally {
       setBusy(false)
     }
+  }
+
+  // No AI uses left: offer the teacher's own top-up (paid on Paystack in the browser).
+  const offerTopUp = (message: string) => {
+    const pack = ai.data?.teacherPack
+    if (!pack) return Alert.alert(tr('No AI uses left'), message)
+    Alert.alert(tr('No AI uses left'), `${message}\n\n${tr('Top up for yourself: ₦{{price}} for {{uses}} uses ({{days}} days).', { price: pack.price.toLocaleString('en-NG'), uses: pack.uses, days: pack.days })}`, [
+      { text: tr('Not now'), style: 'cancel' },
+      {
+        text: tr('Top up'),
+        onPress: () => {
+          startAiTopUp(pack.key)
+            .then((r) => Linking.openURL(r.authorizationUrl))
+            .then(() => Alert.alert(tr('After paying'), tr('Come back here and try again. Your uses are added as soon as Paystack confirms the payment.'), [{ text: 'OK', onPress: () => void ai.refetch() }]))
+            .catch((err: unknown) => Alert.alert(tr('Couldn\'t start the payment'), errorText(err)))
+        },
+      },
+    ])
   }
 
   const add = async () => {
@@ -65,8 +84,11 @@ export default function AiQuestionsScreen() {
       <Card>
         <Txt tone="muted">
           {subject} · {classLevel}
-          {ai.data ? ` · ${ai.data.remainingToday} AI requests left today` : ''}
+          {ai.data ? ` · ${ai.data.allowance?.total ?? ai.data.remainingToday} AI uses left` : ''}
         </Txt>
+        {ai.data?.teacherPack && ai.data.allowance && ai.data.allowance.total === 0 && !ai.data.allowance.paused ? (
+          <Button title={tr('Top up for myself')} variant="ghost" onPress={() => offerTopUp(tr('Your AI uses are finished.'))} />
+        ) : null}
         <Txt variant="small" weight="medium" tone="muted">
           {tr('Curriculum term')}
         </Txt>

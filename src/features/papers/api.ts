@@ -70,10 +70,12 @@ export const marksTotal = (sections: PaperSection[]) => sections.reduce((n, s) =
 
 const BASE = '/staff/question-papers'
 
-export const useMyPapers = () =>
+/** `period`: a term or session (see features/period); none = every session. */
+export const useMyPapers = (period: { termId?: string; sessionId?: string } = {}, enabled = true) =>
   useQuery({
-    queryKey: ['papers'],
-    queryFn: () => get<{ papers: QuestionPaper[]; counts: Partial<Record<PaperStatus, number>> }>(BASE, { limit: 100 }),
+    queryKey: ['papers', 'list', period],
+    queryFn: () => get<{ papers: QuestionPaper[]; counts: Partial<Record<PaperStatus, number>> }>(BASE, { limit: 100, ...period }),
+    enabled,
   })
 export const usePaper = (id: string) => useQuery({ queryKey: ['papers', id], queryFn: () => get<QuestionPaper>(`${BASE}/${id}`), enabled: !!id })
 

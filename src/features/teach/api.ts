@@ -91,10 +91,12 @@ export function quizState(q: Pick<QuizSummary, 'status' | 'isVerified' | 'review
   return { label: 'Archived', tone: 'muted' as const }
 }
 
-export const useMyQuizzes = () =>
+/** `period`: a term or session (see features/period); none = every session. */
+export const useMyQuizzes = (period: { termId?: string; sessionId?: string } = {}, enabled = true) =>
   useQuery({
-    queryKey: ['quizzes'],
-    queryFn: () => get<{ exams: QuizSummary[] }>('/staff/exam', { limit: 100 }),
+    queryKey: ['quizzes', period],
+    queryFn: () => get<{ exams: QuizSummary[] }>('/staff/exam', { limit: 100, ...period }),
+    enabled,
   })
 
 export const useQuiz = (id: string) =>
@@ -270,8 +272,19 @@ export interface GenQuestion {
   explanation?: string
   marks: number
 }
-export const useAiStatus = () =>
-  useQuery({ queryKey: ['ai', 'status'], queryFn: () => get<{ configured: boolean; remainingToday: number }>('/staff/ai/status'), staleTime: 60_000 })
+export interface AiStatus {
+  configured: boolean
+  remainingToday: number
+  /** What's left: the plan's free daily allowance, the school's AI packs, the teacher's own top-ups (older servers leave it out). */
+  allowance?: { paused: boolean; freeIncluded: boolean; freeLeftToday: number; schoolLeft: number; mineLeft: number; total: number }
+  teacherPack?: { key: string; name: string; price: number; uses: number; days: number } | null
+}
+export const useAiStatus = () => useQuery({ queryKey: ['ai', 'status'], queryFn: () => get<AiStatus>('/staff/ai/status'), staleTime: 60_000 })
+/** A teacher's own AI top-up: returns the Paystack page to open. */
+export const startAiTopUp = (packKey?: string) =>
+  post<{ reference: string; authorizationUrl: string }>('/staff/ai/packs/pay', { packKey, callbackUrl: 'https://staff.schola.com.ng/dashboard/ai-question-gen' })
+/** True when the API refused because there are no AI uses left (402 AI_CREDITS). */
+export const isOutOfAi = (e: unknown) => (e as { statusCode?: number; data?: { data?: { code?: string } } } | null)?.data?.data?.code === 'AI_CREDITS'
 export const generateQuestions = (b: { classLevel: string; subject: string; topic: string; difficulty: string; count: number; examStyle?: string; fresh?: boolean }) =>
   post<{ data: { questions: GenQuestion[] }; cached: boolean; remainingToday: number | null; canGenerateMore: boolean }>('/staff/ai/questions', { ...b, questionType: 'objective' })
 

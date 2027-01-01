@@ -5,7 +5,7 @@ import { useAuth } from '@/core/auth'
 import { Screen, Txt, useColors } from '@/core/ui'
 import { radius, space } from '@/core/theme'
 import { useSalaryAccount } from '@/features/pay/api'
-import { useProfile } from '@/features/profile/api'
+import { isSchoolAdmin, useProfile } from '@/features/profile/api'
 import { isBursar } from '@/features/fees/api'
 import { isExamOfficer } from '@/features/review/api'
 import { useTeaching } from '@/features/grading/api'
@@ -52,6 +52,12 @@ export default function MoreScreen() {
           <Item icon="document-text-outline" label={t('Question papers')} hint={t('Written test and exam papers for approval')} to="/papers" />
           <Item icon="library-outline" label={t('Curriculum')} hint={t('Scheme of work, week by week')} to="/curriculum" />
           <Item icon="school-outline" label={t('Past questions')} hint={t('WAEC, NECO and JAMB questions with answers')} to="/past-questions" />
+        </Group>
+      ) : null}
+
+      {isSchoolAdmin(p) ? (
+        <Group title={t('School admin')}>
+          <Item icon="folder-open-outline" label={t('Class subjects & periods')} hint={t('Subjects, teachers and timetable periods for each class')} to={'/admin/classes' as Href} />
         </Group>
       ) : null}
 

@@ -131,6 +131,7 @@ function Navigator() {
               <Stack.Screen name="admin/classes/index" options={{ ...header, title: t('Class subjects & periods') }} />
               <Stack.Screen name="admin/classes/[classId]/index" options={{ ...header, title: t('Class subjects') }} />
               <Stack.Screen name="admin/classes/[classId]/periods" options={{ ...header, title: t('Periods') }} />
+              <Stack.Screen name="admin/timetable-generate" options={{ ...header, title: t('Generate the timetable') }} />
               <Stack.Screen name="fees" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/[studentId]" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: t('Student fees') }} />

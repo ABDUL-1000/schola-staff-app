@@ -88,8 +88,9 @@ export function useBranchTeachers(branchId?: string) {
 export function useSaveClassSubjects(classId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (subjects: { subjectId: string; staffId: string | null }[]) =>
-      (await api.put('/staff/admin/class-subjects', { classId, subjects })).data as { message?: string },
+    /** replace: a subject's teacher changes from one teacher to another (one teacher per subject per class). */
+    mutationFn: async ({ subjects, replace }: { subjects: { subjectId: string; staffId: string | null }[]; replace?: boolean }) =>
+      (await api.put('/staff/admin/class-subjects', { classId, subjects, replace })).data as { message?: string },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: keys.subjects(classId) })
     },

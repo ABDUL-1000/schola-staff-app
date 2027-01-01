@@ -34,16 +34,30 @@ export default function AdminClassSubjectsScreen() {
   const subjects = data.data?.subjects ?? []
   const current = () => subjects.map((s) => ({ subjectId: s.subjectId, staffId: s.teacher?.id ?? null }))
 
-  const run = (list: { subjectId: string; staffId: string | null }[], done: string) => {
+  const run = (list: { subjectId: string; staffId: string | null }[], done: string, replace?: boolean) => {
     setNote(null)
-    save.mutate(list, {
+    save.mutate({ subjects: list, replace }, {
       onSuccess: () => setNote({ tone: 'success', text: done }),
       onError: (e) => setNote({ tone: 'danger', text: errorText(e, 'Could not save') }),
     })
   }
 
-  const setTeacher = (s: ClassSubject, staffId: string | null) => {
-    run(current().map((x) => (x.subjectId === s.subjectId ? { ...x, staffId } : x)), tr('Teacher saved'))
+  const setTeacher = async (s: ClassSubject, staffId: string | null) => {
+    const list = current().map((x) => (x.subjectId === s.subjectId ? { ...x, staffId } : x))
+    // One teacher per subject per class: ask before replacing the current one.
+    if (s.teacher && staffId) {
+      const name = teachers.data?.find((t) => t.id === staffId)?.fullname ?? tr('the new teacher')
+      const ok = await confirm(
+        tr('Replace {{old}}?', { old: s.teacher.fullname }),
+        tr('{{subject}} in this class is taught by {{old}}. A subject has one teacher per class, so {{new}} will take it over, with its lessons on the timetable.', { subject: s.name, old: s.teacher.fullname, new: name }),
+        tr('Replace'),
+        false,
+      )
+      if (!ok) return
+      run(list, tr('Teacher replaced'), true)
+      return
+    }
+    run(list, tr('Teacher saved'))
   }
   const addSubject = (subjectId: string) => {
     run([...current(), { subjectId, staffId: null }], tr('Subject added'))
@@ -139,7 +153,7 @@ export default function AdminClassSubjectsScreen() {
         onPick={(v) => {
           const s = teacherFor
           setTeacherFor(null)
-          if (s && v !== (s.teacher?.id ?? NO_TEACHER)) setTeacher(s, v === NO_TEACHER ? null : v)
+          if (s && v !== (s.teacher?.id ?? NO_TEACHER)) void setTeacher(s, v === NO_TEACHER ? null : v)
         }}
         onClose={() => setTeacherFor(null)}
       />

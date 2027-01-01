@@ -58,6 +58,7 @@ export default function MoreScreen() {
       {isSchoolAdmin(p) ? (
         <Group title={t('School admin')}>
           <Item icon="folder-open-outline" label={t('Class subjects & periods')} hint={t('Subjects, teachers and timetable periods for each class')} to={'/admin/classes' as Href} />
+          <Item icon="sparkles-outline" label={t('Generate the timetable')} hint={t('Build it from teachers’ subjects; try options, use one')} to={'/admin/timetable-generate' as Href} />
         </Group>
       ) : null}
 

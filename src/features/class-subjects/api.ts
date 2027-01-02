@@ -9,6 +9,10 @@ export interface AdminClass {
   branchId: string
   branch?: { name: string } | null
   _count?: { students?: number }
+  /** Subjects on the class, and which still have no teacher. */
+  staffing?: { subjects: number; noTeacher: number; noTeacherSubjects?: string[] }
+  /** This term's school fees: students paid in full and students owing. */
+  fees?: { termName: string; feesSet: boolean; paidCount: number; owingCount: number; owing: number; paid: number } | null
 }
 
 export interface ClassSubject {

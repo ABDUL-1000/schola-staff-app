@@ -128,10 +128,14 @@ function Navigator() {
               <Stack.Screen name="my-attendance" options={{ ...header, title: t('My attendance') }} />
               <Stack.Screen name="announcements" options={{ ...header, title: t('Announcements') }} />
               <Stack.Screen name="calendar" options={{ ...header, title: t('School calendar') }} />
+              <Stack.Screen name="exam-timetable" options={{ ...header, title: t('Exam timetable') }} />
               <Stack.Screen name="admin/classes/index" options={{ ...header, title: t('Class subjects & periods') }} />
               <Stack.Screen name="admin/classes/[classId]/index" options={{ ...header, title: t('Class subjects') }} />
               <Stack.Screen name="admin/classes/[classId]/periods" options={{ ...header, title: t('Periods') }} />
               <Stack.Screen name="admin/timetable-generate" options={{ ...header, title: t('Generate the timetable') }} />
+              <Stack.Screen name="admin/classes/[classId]/overview" options={{ ...header, title: t('Class overview') }} />
+              <Stack.Screen name="admin/exam-timetable/index" options={{ ...header, title: t('Exam timetable') }} />
+              <Stack.Screen name="admin/exam-timetable/[id]" options={{ ...header, title: t('Exam timetable') }} />
               <Stack.Screen name="fees" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/[studentId]" options={{ ...header, title: t('Student fees') }} />
               <Stack.Screen name="fees/class/[studentId]" options={{ ...header, title: t('Student fees') }} />

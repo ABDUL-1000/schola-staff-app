@@ -59,6 +59,7 @@ export default function MoreScreen() {
         <Group title={t('School admin')}>
           <Item icon="folder-open-outline" label={t('Class subjects & periods')} hint={t('Subjects, teachers and timetable periods for each class')} to={'/admin/classes' as Href} />
           <Item icon="sparkles-outline" label={t('Generate the timetable')} hint={t('Build it from teachers’ subjects; try options, use one')} to={'/admin/timetable-generate' as Href} />
+          <Item icon="reader-outline" label={t('Exam timetable')} hint={t('From approved papers and CBTs; invigilators, rooms, publish')} to={'/admin/exam-timetable' as Href} />
         </Group>
       ) : null}
 
@@ -84,6 +85,7 @@ export default function MoreScreen() {
         <Item icon="time-outline" label={t('My attendance')} hint={t('Clock-in history and late fees')} to="/my-attendance" />
         <Item icon="megaphone-outline" label={t('Announcements')} hint={t('Read and post announcements')} to="/announcements" />
         <Item icon="calendar-outline" label={t('School calendar')} hint={t('Term dates, holidays and school events')} to={'/calendar' as Href} />
+        <Item icon="time-outline" label={t('My exam timetable')} hint={t('Invigilation duties and your classes’ papers')} to={'/exam-timetable' as Href} />
         <Item icon="calculator-outline" label={t('Calculator')} hint={t('Scientific calculator, works offline')} to="/calculator" />
       </Group>
 

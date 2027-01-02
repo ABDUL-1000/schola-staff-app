@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TextInput, View } from 'react-native'
+import { Pressable, TextInput, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { errorText } from '@/core/api'
@@ -52,6 +52,30 @@ export default function AdminClassesScreen() {
               <Txt variant="small" tone="muted">
                 {[manyBranches ? cl.branch?.name : null, cl._count?.students != null ? tr('{{n}} students', { n: cl._count.students }) : null].filter(Boolean).join(' · ')}
               </Txt>
+              {cl.staffing ? (
+                <Txt variant="small" tone={cl.staffing.subjects && !cl.staffing.noTeacher ? 'success' : 'warning'} numberOfLines={2}>
+                  {!cl.staffing.subjects
+                    ? tr('No subjects yet')
+                    : !cl.staffing.noTeacher
+                      ? tr('All subjects have teachers')
+                      : cl.staffing.noTeacherSubjects?.length
+                        ? tr('No teacher yet: {{list}}', { list: cl.staffing.noTeacherSubjects.join(', ') })
+                        : tr('{{n}} subjects need a teacher', { n: cl.staffing.noTeacher })}
+                </Txt>
+              ) : null}
+              {cl.fees ? (
+                <Pressable
+                  onPress={() => router.push({ pathname: '/admin/classes/[classId]/overview', params: { classId: cl.id, tab: 'fees' } } as unknown as Href)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                >
+                  <Txt variant="small" tone={!cl.fees.feesSet ? 'warning' : cl.fees.owingCount ? 'danger' : 'success'}>
+                    {cl.fees.feesSet
+                      ? tr('Fees: {{p}} paid · {{o}} owing', { p: cl.fees.paidCount, o: cl.fees.owingCount })
+                      : tr('Fees not set for {{term}}', { term: cl.fees.termName })}
+                  </Txt>
+                </Pressable>
+              ) : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.muted} />
           </Card>

@@ -81,6 +81,23 @@ export default function AdminClassSubjectsScreen() {
 
       {data.data ? (
         <>
+          <View style={{ flexDirection: 'row', gap: space(2) }}>
+            <Button
+              title={tr('Question papers')}
+              variant="outline"
+              style={{ flex: 1 }}
+              icon={<Ionicons name="document-text-outline" size={16} color={c.primary} />}
+              onPress={() => router.push({ pathname: '/admin/classes/[classId]/overview', params: { classId, tab: 'questions' } } as unknown as Href)}
+            />
+            <Button
+              title={tr('School fees')}
+              variant="outline"
+              style={{ flex: 1 }}
+              icon={<Ionicons name="wallet-outline" size={16} color={c.primary} />}
+              onPress={() => router.push({ pathname: '/admin/classes/[classId]/overview', params: { classId, tab: 'fees' } } as unknown as Href)}
+            />
+          </View>
+
           <Txt tone="muted">{tr('Tap a teacher to change them. Periods are optional: pick them now, or set the timetable up later.')}</Txt>
 
           {!subjects.length ? <Empty title={tr('No subjects yet')} text={tr('Add the subjects this class offers.')} /> : null}

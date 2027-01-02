@@ -110,6 +110,8 @@ export interface Gradebook {
   mode: 'MANUAL_ONLY' | 'CBT_ONLY' | 'HYBRID'
   lock?: Lock
   lastSavedAt: string | null
+  /** Departments that take this subject (senior classes); empty = the whole class. */
+  departments?: string[]
   config: { columns?: LayoutColumn[]; examCbtMaxScore?: number; examEssayMaxScore?: number; scaleType?: string; bands?: GradeBand[]; cbtLinks?: Record<string, string> }
   students: ({ studentId: string; fullname: string; regNumber: string | null } & Partial<ScoreRow>)[]
 }

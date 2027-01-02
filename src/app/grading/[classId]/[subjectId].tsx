@@ -220,6 +220,12 @@ export default function ScoreSheetScreen() {
           </Card>
         ) : null}
 
+        {gb.departments?.length ? (
+          <Txt variant="small" tone="muted">
+            {tr('Only {{list}} students take this subject, so only they are listed.', { list: gb.departments.join(', ') })}
+          </Txt>
+        ) : null}
+
         {rules.usesCbt && gb.config.cbtLinks && Object.keys(gb.config.cbtLinks).length ? (
           <Txt variant="small" tone="muted">
             {tr('From CBT: {{list}}', {
